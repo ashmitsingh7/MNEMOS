@@ -1,6 +1,7 @@
 # MNEMOS Environment Audit
 
-**Audit Date:** 2026-11-10
+**Initial Audit Date:** 2026-11-10
+**Runtime Refresh:** 2026-12-02
 **Auditor:** MNEMOS Initialization Sequence
 
 ## System Environment
@@ -86,15 +87,14 @@
    - **Workaround:** catkin_pkg 1.1.1 installed via Python 3.11; core ROS 2 functionality (rclpy) works independently
    - **Impact:** Minimal; catkin_create_pkg works via Python 3.11 bridge; direct colcon builds may need adjustment
 
-2. **Full Gazebo launch not tested**
-   - **Issue:** gazebo_ros ROS 2 package not found at Jazzy level
-   - **Workaround:** Using `gz server` and `gz model` command-line tools directly
-   - **Impact:** Robot URDF and world files validated; spawning verified conceptually
-
-3. **Nav2 and RTAB-Map not yet verified**
-   - **Issue:** Not installed/tested in current environment
-   - **Workplan:** Will be verified in Milestone 4 (baseline SLAM and navigation)
-   - **Impact:** None at this stage
+2. **Live Gazebo, SLAM, and navigation acceptance remains pending**
+   - **Runtime packages checked on 2026-12-02:** `ros_gz_sim`, `rtabmap_ros`, and `nav2_bringup` are discoverable in ROS 2 Jazzy.
+   - **Workspace build checked on 2026-12-02:** `colcon build --symlink-install` completed successfully for all nine packages.
+   - **Simulation checked on 2026-12-02:** Gazebo launched, the robot entity spawned, all configured bridge endpoints appeared, and `/mnemos/slam_inputs_ready` reported `true`.
+   - **RTAB-Map checked on 2026-12-02:** integrated launch started and `/rtabmap/map` published a 106 × 59 occupancy grid at 0.05 m resolution. This was a short stationary run, not a mapping-quality acceptance trial.
+   - **Map save attempt:** `map_saver_cli` did not receive the remapped RTAB-Map map during the smoke run, so no map was accepted for Nav2.
+   - **TF checked on 2026-12-02:** `base_footprint -> camera_link` resolved after simulator startup; RTAB-Map logged transient missing-frame warnings during startup.
+   - **Nav2 goal completion and collision-free trials are not yet demonstrated.** Package availability, topic presence, and one occupancy-grid publication do not establish baseline navigation acceptance.
 
 ## Milestone Completion Status
 

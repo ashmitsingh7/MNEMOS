@@ -24,6 +24,7 @@ class MemoryAdvisor(Node):
         self.declare_parameter('contradiction_threshold', 0.25)
         self.declare_parameter('maximum_age_seconds', 60 * 60 * 24 * 21)
         self.declare_parameter('map_session_id', 'default')
+        self.declare_parameter('enable_validation', True)
         self.store = EpisodeStore(self.get_parameter('database_path').value)
         self.pose: tuple[float, float, float] | None = None
         self.signature: tuple[float, ...] = ()
@@ -54,6 +55,15 @@ class MemoryAdvisor(Node):
             self.cost_publisher.publish(Float32(data=0.0))
             return
         episode, similarity = matches[0]
+        if not self.get_parameter('enable_validation').value:
+            self.cost_publisher.publish(Float32(data=0.0))
+            self.audit_publisher.publish(String(data=json.dumps({
+                'episode_id': episode.identifier, 'action': 'retrieval_only',
+                'confidence': min(1.0, episode.confidence * similarity.total),
+                'cost_bias': 0.0, 'validation_enabled': False,
+                'explanation': ['Retrieved matching episode; validation disabled for this ablation arm.'],
+            })))
+            return
         recommendation = advise(episode, similarity, validate(
             episode, current,
             contradiction_threshold=self.get_parameter('contradiction_threshold').value,
@@ -62,7 +72,7 @@ class MemoryAdvisor(Node):
         self.audit_publisher.publish(String(data=json.dumps({
             'episode_id': episode.identifier, 'action': recommendation.action,
             'confidence': recommendation.confidence, 'cost_bias': recommendation.cost_bias,
-            'explanation': recommendation.explanation,
+            'validation_enabled': True, 'explanation': recommendation.explanation,
         })))
 
 

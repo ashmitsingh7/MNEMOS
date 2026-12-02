@@ -16,13 +16,13 @@ navigation-cost suggestion and its explanation.
 | --- | --- |
 | Simulation | Gazebo Harmonic lab/warehouse, differential-drive robot, lidar, RGB-D camera, IMU, ROS–Gazebo bridge |
 | ROS packages | Nine installable packages: description, simulation, bringup, SLAM monitor, control, intervention, memory, reasoning, evaluation |
-| Baseline interfaces | Configured launch paths for simulation, RTAB-Map SLAM, and Nav2 (live SLAM/Nav2 need their Jazzy packages installed) |
+| Baseline interfaces | Configured launch paths for simulation, RTAB-Map SLAM, and Nav2 (runtime acceptance still pending) |
 | Command safety | Human-priority arbiter owns `/cmd_vel`, clamps speed, rejects stale commands, fails safe to stop |
 | Intervention capture | Explicit sustained human overrides become evidence-backed `avoid`, `wait`, `prefer`, `recovery`, or `uncertain` episodes |
 | Episodic memory | SQLite persistence of pose, 24-sector lidar signature, command deltas/streams, confidence, tags, evidence, goal, session id, intervention interval, outcome, bag reference |
 | Reasoning | Interpretable retrieval; geometry/semantic/age validation; contradiction-triggered abstention; bounded advice |
 | Evaluation | Immutable SQLite trial ledger, matched-seed A/B/C/D ablation protocol, offline retrieval/validation/intervention metrics |
-| Hardening | Edge-case guards, schema migration, null-safe APIs, 48 passing tests |
+| Hardening | Edge-case guards, schema migration, null-safe APIs, 64 passing tests |
 
 The repository contains **no measured performance claim**. It only provides
 the platform and protocol needed to test the hypothesis honestly.
@@ -46,10 +46,18 @@ human teleoperation ────────────────────
 ```
 
 The memory adviser never writes `/cmd_vel`, takes TF ownership, or bypasses a
-collision layer. Nav2 costmap-plugin integration is deliberately deferred
-until the conventional runtime stack passes live safety tests.
+collision layer. `cognitive.launch.py` also starts a bounded, expiring audit
+ledger for advice messages; it does not write to Nav2's costmap. A real Nav2
+costmap plugin remains deferred until the conventional runtime stack passes
+live safety tests.
 
 ## Build and verification
+
+For unattended simulation, `full_system.launch.py headless:=true` starts the
+sensor renderer without the Gazebo GUI. On this machine use the native graphics
+configuration: forcing `LIBGL_ALWAYS_SOFTWARE=1` caused Mesa initialization to
+crash. SLAM and episode databases are separate (`slam_database_path` and
+`database_path`), and component launch groups isolate their arguments.
 
 ```bash
 cd /home/singh/mnemos-robotics
@@ -62,15 +70,16 @@ gz sdf -k src/mnemos_simulation/worlds/lab.sdf
 gz sdf -k src/mnemos_simulation/worlds/mnemos_robot.sdf
 ```
 
-The test suite (48 tests) covers simulator/bridge configuration, package
+The test suite (65 tests) covers simulator/bridge configuration, package
 manifests, SQLite episode round trips and migration, retrieval ranking and
 edge cases, contradiction abstention, bounded advice, intervention rules,
 command-arbitration safety, trial metrics, and offline evaluation helpers.
 
 ## Runtime dependencies and launch paths
 
-The environment has ROS 2 Jazzy, Gazebo Harmonic, `ros_gz_sim`, and
-`ros_gz_bridge`. For the full SLAM/navigation stack, install:
+The environment has ROS 2 Jazzy, Gazebo Harmonic, `ros_gz_sim`, `ros_gz_bridge`,
+`rtabmap_ros`, and `nav2_bringup`. On another machine, install the full
+SLAM/navigation stack with:
 
 ```bash
 sudo apt-get update
@@ -89,8 +98,10 @@ ros2 launch mnemos_bringup cognitive.launch.py
 ```
 
 `cognitive.launch.py` runs the command arbiter, intervention recorder, and
-memory adviser. The recorder needs an explicit `std_msgs/Bool` on
-`/mnemos/human_override`; while it is true, stale human input yields a stop.
+memory adviser by default. Its launch arguments allow the recorder and
+adviser to be enabled separately for the A/B/C/D ablation profiles. The
+recorder needs an explicit `std_msgs/Bool` on `/mnemos/human_override`; while
+it is true, stale human input yields a stop.
 
 Useful observability topics:
 
@@ -101,6 +112,72 @@ ros2 topic echo /mnemos/memory_advice
 ros2 topic echo /mnemos/memory_cost_bias
 ros2 topic echo /mnemos/slam_inputs_ready
 ```
+
+## Automated mapping, navigation, and evaluation
+
+Source the ROS and workspace overlays before running the scripts:
+
+```bash
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+```
+
+Capture a repeatable scan-reactive mapping run. The script starts Gazebo,
+RTAB-Map, and the cognitive command arbiter; drives slowly while watching the
+front lidar; then writes the latest received occupancy grid as a PGM/YAML map
+and saves launch output beside it:
+
+```bash
+python3 scripts/capture_mapping_run.py --output maps/lab.yaml --seed 17
+```
+
+Inspect the map and choose a reachable free-space goal from its map frame. Put
+one goal in a JSON object such as `{"x": 0.5, "y": 0.0, "yaw": 0.0}`. Then
+run one seeded trial (one goal per process):
+
+```bash
+python3 scripts/run_seeded_trial.py \
+  --configuration A_baseline --scenario familiar_clear --seed 17 \
+  --map maps/lab.yaml --goal goals/lab_goal.json \
+  --initial-pose 0 0 0
+```
+
+The trial runner starts a fresh seeded simulation, checks that the MNEMOS
+arbiter is the sole `/cmd_vel` publisher, sends a Nav2 goal, and records
+success/failure, duration, odometry path length, interventions, seed, and
+notes in `results/trials.sqlite3`. Collision counts remain explicitly
+unobserved unless supplied from a collision sensor; missing data is never
+reported as zero. Run the arbiter transition and speed-cap check in simulation
+with:
+
+```bash
+python3 scripts/check_command_safety.py --exercise
+```
+
+Create a matched-seed A/B/C/D plan and summarize only recorded trials:
+
+```bash
+python3 experiments/runners/ablation_runner.py \
+  --seeds 17 23 41 --manifest results/planned_trials.csv
+python3 scripts/report_ablation.py \
+  --database results/trials.sqlite3 --output results/ablation_report.json
+```
+
+The full protocol requires 20 trials per configuration/scenario cell. The
+report exits with an incomplete status until that threshold is met and emits
+paired-seed comparisons with confidence intervals. Scenario worlds are
+generated from the same static lab: the blockage is placed on the start-to-goal
+midpoint, the novel box is offset from that route, and the clear scenarios
+remove the movable box. C/D memory output is
+currently audit-only and does not change Nav2 costs or commands, so those
+navigation metrics cannot be treated as evidence that memory improved motion.
+Memory-specific report fields remain `null` until supplied as annotations from
+labeled evidence; do not fill them with illustrative values. Build a
+per-seed annotation file from labeled retrieval and validation cases with
+`scripts/evaluate_memory_dataset.py`; synthetic data is explicitly marked and
+rejected by the trial runner.
+`scripts/run_offline_evaluation.py` uses synthetic sanity examples only; its
+output is not robot or experiment data.
 
 ## Implementation map
 
@@ -187,7 +264,7 @@ Never silently skip failed tests; never claim a feature is only a placeholder.
 
 ### Stage 1 — Complete conventional navigation baseline
 Install RTAB-Map/Nav2, build map, localize, send safe goals, record metrics.
-**Status:** blocked on system packages (no sudo).
+**Status:** ROS packages are installed and all nine workspace packages build; live SLAM/map and Nav2 goal acceptance are still pending.
 
 ### Stage 2 — Verify human-priority command control
 Autonomy/override/stale/clamping/emergency transitions with odometry checks.

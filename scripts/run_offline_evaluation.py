@@ -1,4 +1,4 @@
-"""Run the MNEMOS offline evaluation helpers and print a compact report.
+"""Run deterministic offline sanity examples (not robot experiment data).
 
 This script requires no ROS 2 runtime: it exercises the pure-Python core
 (memory, intervention, reasoning) and is useful for regression checks.
@@ -33,6 +33,8 @@ def main() -> int:
                       confidence=0.9)
         values.update(kw)
         return Episode(**values)
+
+    print("Synthetic/offline sanity examples only — not measured robot or ablation results.")
 
     # Retrieval evaluation
     close = make(created_at=100.0)

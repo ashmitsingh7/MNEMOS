@@ -16,3 +16,6 @@ __pycache__/
 *.bag
 rosbag2_*/
 results/local/
+results/runtime_logs/
+results/scenario_worlds/
+results/episodes/

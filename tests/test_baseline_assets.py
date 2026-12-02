@@ -35,6 +35,15 @@ class TestBaselineAssets(unittest.TestCase):
             self.assertIn('obstacle_layer', configuration['plugins'])
             self.assertIn('inflation_layer', configuration['plugins'])
             self.assertEqual(configuration['obstacle_layer']['scan']['topic'], '/scan')
+        self.assertEqual(params['controller_server']['ros__parameters']['cmd_vel_topic'], 'cmd_vel')
+        self.assertEqual(params['collision_monitor']['ros__parameters']['cmd_vel_out_topic'],
+                         '/cmd_vel_autonomy')
+
+    def test_final_velocity_path_is_owned_by_arbiter(self):
+        arbiter = (ROOT / 'src/mnemos_control/mnemos_control/command_arbiter.py').read_text()
+        self.assertIn("create_publisher(Twist, '/cmd_vel'", arbiter)
+        self.assertIn("create_subscription(Twist, '/cmd_vel_autonomy'", arbiter)
+        self.assertIn("executable='costmap_adapter'", (ROOT / 'src/mnemos_bringup/launch/cognitive.launch.py').read_text())
 
     def test_launch_files_are_syntax_valid(self):
         for path in (ROOT / 'src/mnemos_bringup/launch').glob('*.launch.py'):

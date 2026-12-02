@@ -5,12 +5,16 @@ minimum_trials_per_cell: 20
 configurations:
   A_baseline:
     enabled: [nav2]
+    launch_arguments: [with_intervention_recorder:=false, with_memory_advisor:=false, with_costmap_audit:=false, enable_memory_validation:=false]
   B_interpretation:
     enabled: [nav2, intervention_recorder]
+    launch_arguments: [with_intervention_recorder:=true, with_memory_advisor:=false, with_costmap_audit:=false, enable_memory_validation:=false]
   C_episodic_memory:
     enabled: [nav2, intervention_recorder, episode_retrieval]
+    launch_arguments: [with_intervention_recorder:=true, with_memory_advisor:=true, with_costmap_audit:=true, enable_memory_validation:=false]
   D_validated_memory:
     enabled: [nav2, intervention_recorder, episode_retrieval, memory_validation]
+    launch_arguments: [with_intervention_recorder:=true, with_memory_advisor:=true, with_costmap_audit:=true, enable_memory_validation:=true]
 scenarios:
   familiar_clear:
     description: Repeated goal on unchanged lab layout.
@@ -20,11 +24,23 @@ scenarios:
     description: A former obstruction is removed after learning an avoid episode.
   novel_obstacle:
     description: A new obstacle appears near, but not at, a retrieved context.
+scenario_generation:
+  command: scripts/prepare_scenario_world.py
+  reference_pose: [0.0, 0.0]
+  temporary_blockage: movable box at the route midpoint
+  cleared_passage: no movable box in the route
+  familiar_clear: no movable box in the route
+  novel_obstacle: movable box offset 0.85 m perpendicular to the route midpoint
 metrics:
   primary: [success_rate, mean_interventions]
   safety: [total_collision_events, navigation_failures]
   efficiency: [mean_duration_seconds, mean_path_length_meters]
   memory_specific: [retrieval_precision, contradiction_abstention_rate, stale_memory_reuse_rate]
+integration_boundary: >-
+  The current memory adviser publishes audit advice only; it does not modify
+  Nav2 costmaps or commands. C/D navigation outcomes therefore cannot be
+  interpreted as a causal effect of memory advice. Evaluate memory-specific
+  metrics separately until a safety-tested Nav2 costmap plugin is implemented.
 acceptance_rules:
   - Never report an improvement without matched seeds and all failed trials recorded.
   - Reject any configuration that increases collisions relative to A_baseline.

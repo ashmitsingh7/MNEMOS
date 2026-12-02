@@ -14,6 +14,7 @@ class ValidationCase:
     now: float
     expected_admissible: bool
     expected_contradicted: bool = False
+    expected_stale: bool = False
 
 
 def evaluate_validation(cases: Iterable[ValidationCase]) -> dict:
@@ -22,6 +23,8 @@ def evaluate_validation(cases: Iterable[ValidationCase]) -> dict:
     cases = list(cases)
     true_positive = false_positive = true_negative = false_negative = 0
     expected_contradictions = detected_contradictions = 0
+    expected_stale = reused_stale = 0
+    contradiction_abstentions = 0
     inadmissible = 0
     for case in cases:
         result = validate(case.stored, case.current, now=case.now)
@@ -39,6 +42,12 @@ def evaluate_validation(cases: Iterable[ValidationCase]) -> dict:
             expected_contradictions += 1
             if result.status == ValidationStatus.CONTRADICTED:
                 detected_contradictions += 1
+            if not result.admissible:
+                contradiction_abstentions += 1
+        if case.expected_stale:
+            expected_stale += 1
+            if result.admissible:
+                reused_stale += 1
         if not result.admissible:
             inadmissible += 1
     total = len(cases)
@@ -56,6 +65,10 @@ def evaluate_validation(cases: Iterable[ValidationCase]) -> dict:
         'false_reject_rate': false_negative / total if total else 0.0,
         'contradiction_detection_rate': (detected_contradictions / expected_contradictions
                                         if expected_contradictions else 1.0),
+        'contradiction_abstention_rate': (contradiction_abstentions / expected_contradictions
+                                          if expected_contradictions else None),
+        'expected_stale_cases': expected_stale,
+        'stale_memory_reuse_rate': (reused_stale / expected_stale if expected_stale else None),
         'abstention_rate': inadmissible / total if total else 0.0,
     }
 

@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Launch one seeded Nav2 simulation trial and persist its measured outcome."""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+import signal
+import shutil
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'experiments/runners'))
+from ablation_runner import LAUNCH_PROFILES, SCENARIOS
+
+
+def terminate_group(process: subprocess.Popen) -> None:
+    if process.poll() is not None:
+        return
+    os.killpg(process.pid, signal.SIGINT)
+    try:
+        process.wait(timeout=20)
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGTERM)
+        process.wait(timeout=5)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--configuration', choices=tuple(LAUNCH_PROFILES), required=True)
+    parser.add_argument('--scenario', choices=SCENARIOS, required=True)
+    parser.add_argument('--seed', type=int, required=True)
+    parser.add_argument('--map', type=Path, required=True)
+    parser.add_argument('--goal', type=Path, required=True)
+    parser.add_argument('--database', type=Path, default=Path('results/trials.sqlite3'))
+    parser.add_argument('--initial-pose', type=float, nargs=3, metavar=('X', 'Y', 'YAW'))
+    parser.add_argument('--goal-timeout', type=float, default=120.0)
+    parser.add_argument('--startup-timeout', type=float, default=90.0)
+    parser.add_argument('--headless', action='store_true', help='Run Gazebo without its GUI.')
+    parser.add_argument('--memory-metrics', type=Path,
+                        help='Optional JSON metric annotations; omit until labeled evidence exists.')
+    parser.add_argument('--prior-episodes-db', type=Path,
+                        help='Optional captured episode DB copied into this isolated C/D trial.')
+    args = parser.parse_args()
+    if not args.map.is_file() or not args.goal.is_file():
+        parser.error('--map and --goal must be existing files')
+    if args.goal_timeout <= 0 or args.startup_timeout <= 0:
+        parser.error('timeouts must be positive')
+    if args.seed < 0:
+        parser.error('--seed must be non-negative')
+    if args.prior_episodes_db and not args.prior_episodes_db.is_file():
+        parser.error('--prior-episodes-db must be an existing SQLite file')
+    if args.prior_episodes_db and args.configuration not in ('C_episodic_memory', 'D_validated_memory'):
+        parser.error('--prior-episodes-db is only valid for C/D memory configurations')
+    if args.initial_pose and any(not math.isfinite(value) for value in args.initial_pose):
+        parser.error('--initial-pose values must be finite')
+    goal_record = json.loads(args.goal.read_text(encoding='utf-8'))
+    if not isinstance(goal_record, dict) or not all(key in goal_record for key in ('x', 'y')):
+        parser.error('goal must be a JSON object with x and y coordinates')
+    try:
+        goal_x, goal_y = float(goal_record['x']), float(goal_record['y'])
+    except (TypeError, ValueError):
+        parser.error('goal x and y must be numeric')
+
+    log_dir = Path('results/runtime_logs')
+    log_dir.mkdir(parents=True, exist_ok=True)
+    log_path = log_dir / f'{args.configuration}_{args.scenario}_seed{args.seed}.log'
+    episode_database = Path('results/episodes') / (
+        f'{args.configuration}_{args.scenario}_seed{args.seed}.sqlite3')
+    episode_database.parent.mkdir(parents=True, exist_ok=True)
+    if episode_database.exists():
+        parser.error(f'{episode_database} already exists; use a fresh seed to avoid reusing trial memory')
+    if args.prior_episodes_db:
+        shutil.copy2(args.prior_episodes_db, episode_database)
+    scenario_world = Path('results/scenario_worlds') / f'{args.scenario}_seed{args.seed}.sdf'
+    prepare_command = [
+        sys.executable, str(ROOT / 'scripts/prepare_scenario_world.py'),
+        '--scenario', args.scenario, '--goal-x', str(goal_x), '--goal-y', str(goal_y),
+        '--output', str(scenario_world),
+    ]
+    subprocess.run(prepare_command, check=True)
+    launch_args = [
+        'ros2', 'launch', 'mnemos_bringup', 'full_system.launch.py',
+        'with_navigation:=true', f'map:={args.map.resolve()}', f'seed:={args.seed}',
+        f'headless:={str(args.headless).lower()}',
+        f'world:={scenario_world.resolve()}',
+        f'database_path:={episode_database.resolve()}',
+        *LAUNCH_PROFILES[args.configuration],
+    ]
+    launch: subprocess.Popen | None = None
+    with log_path.open('w') as log:
+        try:
+            launch = subprocess.Popen(launch_args, stdout=log, stderr=subprocess.STDOUT,
+                                     start_new_session=True)
+            safety_command = [sys.executable, str(ROOT / 'scripts/check_command_safety.py')]
+            deadline = time.monotonic() + args.startup_timeout
+            while time.monotonic() < deadline:
+                if launch.poll() is not None:
+                    raise RuntimeError(f'launch exited with code {launch.returncode}; see {log_path}')
+                check = subprocess.run(safety_command, capture_output=True, text=True, timeout=12)
+                if check.returncode == 0:
+                    break
+                time.sleep(1.0)
+            else:
+                raise TimeoutError(f'arbiter did not take sole /cmd_vel ownership; see {log_path}')
+
+            command = [
+                sys.executable, str(ROOT / 'scripts/run_nav2_goals.py'),
+                '--goal', str(args.goal.resolve()), '--database', str(args.database.resolve()),
+                '--configuration', args.configuration, '--scenario', args.scenario,
+                '--seed', str(args.seed), '--goal-timeout', str(args.goal_timeout),
+                '--episode-source', (str(args.prior_episodes_db.resolve())
+                                     if args.prior_episodes_db else 'empty_trial_database'),
+            ]
+            if args.initial_pose:
+                command += ['--initial-pose', *(str(value) for value in args.initial_pose)]
+            if args.memory_metrics:
+                command += ['--memory-metrics', str(args.memory_metrics.resolve())]
+            result = subprocess.run(command, timeout=args.goal_timeout + 50)
+            print(f'Trial process returned {result.returncode}; runtime log: {log_path}')
+            return result.returncode
+        finally:
+            if launch is not None:
+                terminate_group(launch)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

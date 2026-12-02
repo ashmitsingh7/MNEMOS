@@ -30,3 +30,7 @@ Each trial started at the world origin on the same saved map. For the blockage s
 Seed 117 initially timed out while waiting for the action server before initializing AMCL. With initialization moved ahead of that wait, the same goal and seed completed in a fresh run. These are engineering acceptance runs. The matched-seed A/B/C/D study and collision instrumentation are pending.
 
 Earlier debugging also included a failed attempt with the original depth grid, a timeout with the previous local controller, and a blocked-route action success with the old wheel axes that disagreed with Gazebo position. Two concurrent launches during validation were interrupted after sharing a ROS domain and reporting conflicting clocks. The table covers isolated runs with the corrected wheel model and lidar grid.
+
+## Obstacle route follow-up · 2026-12-03
+
+A fresh temporary-blockage world placed the movable box at the midpoint of the two-metre route. Nav2 completed the goal in 14.1 seconds with 2.58 m of odometry travel. The trial ledger is local at `results/local/aligned/obstacle_trials.sqlite3`. The action success and route length do not measure physical contacts. Collision sensing and the live human override-to-episode loop remain to be verified.

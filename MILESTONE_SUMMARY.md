@@ -34,3 +34,7 @@ Earlier debugging also included a failed attempt with the original depth grid, a
 ## Obstacle route follow-up · 2026-12-03
 
 A fresh temporary-blockage world placed the movable box at the midpoint of the two-metre route. Nav2 completed the goal in 14.1 seconds with 2.58 m of odometry travel. The trial ledger is local at `results/local/aligned/obstacle_trials.sqlite3`. The action success and route length do not measure physical contacts. Collision sensing and the live human override-to-episode loop remain to be verified.
+
+## Human override integration · 2026-12-03
+
+A live isolated Gazebo run passed `scripts/check_command_safety.py --exercise`. The arbiter remained the sole `/cmd_vel` publisher, honored autonomy and human override, stopped when commands became stale, and enforced its speed limit. A sustained human turn against a forward command emitted intervention event `2991268b-2b78-4535-8051-40c385994b82`. The recorder stored it as an `avoid` episode with 0.90 confidence and 0.61 m nearest lidar return in the default local SQLite store. The test sent synthetic ROS commands and did not test a human keyboard or joystick. No collision sensor was active.

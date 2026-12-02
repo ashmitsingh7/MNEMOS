@@ -92,7 +92,9 @@ def main() -> int:
         *LAUNCH_PROFILES[args.configuration],
     ]
     launch: subprocess.Popen | None = None
-    with log_path.open('w') as log:
+    # Preserve previous attempts, including when a seed is repeated on a new map.
+    with log_path.open('a') as log:
+        print(f'\nTrial start: map={args.map.resolve()} goal={goal_record}', file=log, flush=True)
         try:
             launch = subprocess.Popen(launch_args, stdout=log, stderr=subprocess.STDOUT,
                                      start_new_session=True)
@@ -120,7 +122,14 @@ def main() -> int:
                 command += ['--initial-pose', *(str(value) for value in args.initial_pose)]
             if args.memory_metrics:
                 command += ['--memory-metrics', str(args.memory_metrics.resolve())]
-            result = subprocess.run(command, timeout=args.goal_timeout + 50)
+            result = subprocess.run(command, timeout=args.goal_timeout + 95)
+            # Keep an independent world-frame pose alongside the Nav2/odometry result.
+            try:
+                print('Gazebo model pose after trial:', file=log, flush=True)
+                subprocess.run(['gz', 'model', '-m', 'mnemos', '-p'], stdout=log,
+                               stderr=subprocess.STDOUT, timeout=5, check=True)
+            except (OSError, subprocess.SubprocessError) as exc:
+                print(f'Gazebo model pose unavailable: {exc}', file=log, flush=True)
             print(f'Trial process returned {result.returncode}; runtime log: {log_path}')
             return result.returncode
         finally:

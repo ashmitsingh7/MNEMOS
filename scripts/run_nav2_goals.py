@@ -21,6 +21,7 @@ from lifecycle_msgs.srv import GetState
 from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.parameter import Parameter
+from rclpy.qos import QoSProfile, DurabilityPolicy
 from std_msgs.msg import String
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,22 +46,29 @@ class GoalRunner(Node):
         self.create_subscription(Odometry, '/odom', self._odom, 20)
         self.create_subscription(String, '/mnemos/command_arbitration', self._arbitration, 20)
         self.initial_pose_pub = self.create_publisher(PoseWithCovarianceStamped, '/initialpose', 1)
+        self.localized = False
+        self.create_subscription(PoseWithCovarianceStamped, '/amcl_pose', self._amcl,
+                                 QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self.navigator_state = self.create_client(GetState, '/bt_navigator/get_state')
+
+    def _amcl(self, msg: PoseWithCovarianceStamped) -> None:
+        self.localized = msg.header.frame_id == 'map'
 
     def wait_for_navigation(self, initial_pose, timeout: float = 45.0) -> None:
         deadline = time.monotonic() + timeout
         next_initial_pose = 0.0
         while time.monotonic() < deadline:
-            if initial_pose is not None and time.monotonic() >= next_initial_pose:
+            if (initial_pose is not None and (not self.localized or next_initial_pose == 0.0)
+                    and time.monotonic() >= next_initial_pose):
                 self.set_initial_pose(*initial_pose)
                 next_initial_pose = time.monotonic() + 2.0
             if self.navigator_state.wait_for_service(timeout_sec=0.5):
                 future = self.navigator_state.call_async(GetState.Request())
                 rclpy.spin_until_future_complete(self, future, timeout_sec=1.0)
-                if future.done() and future.result() and future.result().current_state.id == 3:
+                if self.localized and future.done() and future.result().current_state.id == 3:
                     return
             rclpy.spin_once(self, timeout_sec=0.2)
-        raise TimeoutError('Nav2 navigator did not reach the active lifecycle state')
+        raise TimeoutError('Timed out waiting for AMCL pose and active Nav2 navigator')
 
     def _odom(self, msg: Odometry) -> None:
         p = msg.pose.pose.position
@@ -100,13 +108,9 @@ class GoalRunner(Node):
         success = False
         note = ''
         try:
+            self.wait_for_navigation(initial_pose)
             if not self.client.wait_for_server(timeout_sec=min(timeout, 30.0)):
                 raise TimeoutError('NavigateToPose action server unavailable')
-            self.wait_for_navigation(initial_pose)
-            if initial_pose is not None:
-                for _ in range(10):
-                    self.set_initial_pose(*initial_pose)
-                    rclpy.spin_once(self, timeout_sec=0.2)
             self.path_length = 0.0
             self.interventions = 0
             self.in_human = False

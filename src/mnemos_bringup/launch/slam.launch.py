@@ -26,9 +26,9 @@ def generate_launch_description():
             'database_path': database_path,
             'visual_odometry': 'false',
             'rtabmap_viz': 'false',
-            'Rtabmap/DetectionRate': '1.0',
-            'Grid/FromDepth': 'true',
-            'Grid/CellSize': '0.05',
+            'subscribe_scan': 'true',
+            'scan_topic': '/scan',
+            'args': '--Grid/Sensor 0 --Grid/CellSize 0.05 --Grid/RangeMax 8',
         }.items(),
     )
     return LaunchDescription([

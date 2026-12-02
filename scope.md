@@ -12,37 +12,7 @@ The operating principle is that current sensing, collision handling, and
 explicit human control take priority over historical memory. Every memory
 influence must be bounded, attributable to an episode, and possible to reject.
 
-## Current state
-
-Implemented ROS 2 packages cover Gazebo simulation, robot description,
-bringup, SLAM input readiness, command arbitration, intervention capture,
-episodic storage and retrieval, validation/advice, and trial metrics.
-
-Verified in the current environment:
-
-- All nine ROS packages build with `colcon`.
-- Gazebo starts and spawns the MNEMOS model.
-- Lidar publishes and the SLAM readiness monitor reports all expected inputs.
-- `odom -> base_footprint` is broadcast and resolves through TF2.
-- The command arbiter, intervention recorder, and memory adviser start
-  together; without a fresh command source, the arbiter reports a stop.
-- Unit tests cover episode persistence/retrieval, interpretation, memory
-  contradiction, bounded advice, command arbitration, and trial accounting.
-
-Still unverified or incomplete:
-
-Still unverified or incomplete:
-- Nav2 is not installed system-wide; goal navigation has not been run. (RTAB-Map
-  SLAM is now verified via a user-space overlay: Gazebo + RTAB-Map + readiness
-  monitor report `slam_inputs_ready: true`.)
-- A controlled human command has not yet been traced through the arbiter to
-  physical simulated robot motion and a subsequent stop (cognitive nodes start;
-  a live trace with simulation is the next step).
-- Memory advice is published for inspection but does not influence Nav2.
-- Intervention episodes now capture goal, session, command streams, interval,
-  outcome, and bag reference; the interpreter is evaluated against a labeled set
-  (48/48 tests).
-- No experiment results or performance claims exist.
+See the [milestone record](MILESTONE_SUMMARY.md) for current runtime evidence.
 
 ## Sequenced plan
 

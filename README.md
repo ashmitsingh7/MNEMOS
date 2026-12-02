@@ -8,10 +8,10 @@ MNEMOS is a ROS 2 research platform for studying how a mobile robot can learn fr
 
 | Capability | Evidence |
 | --- | --- |
-| Mapping | A 40-second Gazebo lab run produced a 200 × 61 occupancy grid at 0.05 m per cell. The Nav2 map server loaded the exported map. |
-| Navigation | In baseline trial 106, Nav2 accepted a goal at (1.0, 0.0) m. Odometry recorded 0.31 m of travel before the planner aborted. A successful baseline goal and obstacle avoidance remain open milestones. |
+| Mapping | A 32-second Gazebo lab run produced a 184 × 187 occupancy grid at 0.05 m per cell. The Nav2 map server loaded the exported map. |
+| Navigation | AMCL and Nav2 reached the one-metre baseline goal and a two-metre goal with a box at the route midpoint. Final Gazebo positions were within 0.19 m of both targets. |
 | Memory | Intervention recording, SQLite storage, retrieval, and validation are implemented. The adviser publishes its reasoning for inspection. Integration with Nav2 path costs is pending. |
-| Evaluation | All nine ROS packages built and 65 tests passed at the last verification. The controlled comparison of navigation and memory configurations is pending. |
+| Evaluation | All nine ROS packages built and 66 tests passed at the last verification. The controlled comparison of navigation and memory configurations is pending. |
 
 See the [milestone record](MILESTONE_SUMMARY.md) for the simulation conditions and remaining acceptance work.
 
@@ -44,10 +44,10 @@ Run the commands below from the repository root with both setup files sourced.
 
 ```bash
 python3 scripts/capture_mapping_run.py \
-  --output results/local/lab/lab.yaml --seed 1 --duration 40
+  --output results/local/lab/lab.yaml --seed 1 --duration 32
 ```
 
-**2. Select a goal.** Inspect the PGM and use the origin and resolution in the YAML to choose a reachable point in observed free space. Coordinates are in metres in the map frame and yaw is in radians. The following values reproduce the target used in trial 106, which remains useful for diagnosing the baseline failure.
+**2. Select a goal.** Inspect the PGM and use the origin and resolution in the YAML to choose a reachable point in observed free space. Coordinates are in metres in the map frame and yaw is in radians. The following values reproduce the target used in trial 106, which exercises localization, planning, and control in the clear lab.
 
 ```bash
 echo '{"x": 1.0, "y": 0.0, "yaw": 0.0}' > results/local/lab/goal.json

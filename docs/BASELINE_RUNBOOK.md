@@ -1,75 +1,25 @@
-# Baseline SLAM and Navigation Runbook
+# Baseline simulation runbook
 
-This runbook covers only the conventional baseline. It does **not** claim that
-MNEMOS memory, intervention interpretation, or cognitive cost adaptation are
-implemented yet.
+Follow the [workspace setup and automated trial instructions](../README.md#build-the-workspace) from the repository root. Generate a fresh map after changing the sensor frames or grid settings. Existing PGM files retain the geometry captured when they were created.
 
-## Dependencies
+## Diagnose a running simulation
 
-The repository includes the project packages, but the host must also provide
-the following Jazzy packages:
-
-```bash
-sudo apt-get update
-sudo apt-get install -y \
-  ros-jazzy-ros-gz-sim ros-jazzy-ros-gz-bridge \
-  ros-jazzy-rtabmap-ros ros-jazzy-rtabmap-launch \
-  ros-jazzy-nav2-bringup ros-jazzy-navigation2
-```
-
-## Build
-
-```bash
-cd /home/singh/mnemos-robotics
-source /opt/ros/jazzy/setup.bash
-colcon build --symlink-install
-source install/setup.bash
-```
-
-## Mapping
-
-Start Gazebo Harmonic, the bridge, robot frame publication, and RTAB-Map:
-
-```bash
-ros2 launch mnemos_bringup slam.launch.py
-```
-
-In a second terminal, source the same overlays and drive conservatively:
-
-```bash
-ros2 run teleop_twist_keyboard teleop_twist_keyboard --ros-args -r cmd_vel:=/cmd_vel
-```
-
-Before interpreting mapping results, confirm input flow and TF:
+In a second terminal, source the same ROS and workspace setup files and use the same ROS domain. During mapping, check that sensors are fresh and RTAB-Map publishes its grid.
 
 ```bash
 ros2 topic echo /mnemos/slam_inputs_ready --once
 ros2 topic hz /scan
-ros2 topic hz /camera/image
-ros2 run tf2_tools view_frames
+ros2 topic info /rtabmap/map
 ```
 
-`/mnemos/slam_inputs_ready=true` says that the monitor has seen all expected
-inputs; it is not a quality metric and does not prove RTAB-Map localization.
-
-Save a map only after inspecting the occupancy grid in RViz:
+During a seeded navigation trial, the map server publishes the saved grid on `/map`. AMCL estimates the robot pose from the lidar scan. NavFn plans the route and Regulated Pure Pursuit follows it. The collision monitor and command arbiter process velocity commands before Gazebo receives them.
 
 ```bash
-ros2 run nav2_map_server map_saver_cli -f $HOME/mnemos_map
+ros2 run tf2_ros tf2_echo map base_footprint
+ros2 topic echo /amcl_pose --once --qos-durability transient_local
+ros2 topic info /plan
+python3 scripts/check_command_safety.py
 ```
-
-## Navigation
-
-Use the saved YAML map, not the image file:
-
-```bash
-ros2 launch mnemos_bringup navigation.launch.py map:=$HOME/mnemos_map.yaml
-```
-
-Set the initial pose in RViz, then use **Nav2 Goal**. The navigation path
-starts AMCL/Nav2 and the same simulation. It is deliberately separate from
-online RTAB-Map: combining localization sources without a deliberate
-`map -> odom` ownership strategy causes TF conflicts.
 
 ## Acceptance criteria
 

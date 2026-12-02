@@ -20,6 +20,13 @@ class TestBaselineAssets(unittest.TestCase):
                          '<sensor name="rgbd_camera"', '<topic>/cmd_vel</topic>'):
             self.assertIn(required, robot)
 
+    def test_gazebo_wheel_axles_are_lateral_in_the_model_frame(self):
+        robot = ET.parse(ROOT / 'src/mnemos_simulation/worlds/mnemos_robot.sdf')
+        for side in ('left', 'right'):
+            axle = robot.find(f".//joint[@name='{side}_wheel_joint']/axis/xyz")
+            self.assertEqual(axle.attrib.get('expressed_in'), '__model__')
+            self.assertEqual(tuple(map(float, axle.text.split())), (0, 1, 0))
+
     def test_bridge_covers_navigation_and_slam_inputs(self):
         bridge = yaml.safe_load((ROOT / 'src/mnemos_bringup/config/bridge.yaml').read_text())
         topics = {entry['ros_topic_name']: entry['direction'] for entry in bridge}

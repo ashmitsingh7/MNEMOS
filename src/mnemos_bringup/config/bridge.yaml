@@ -3,6 +3,11 @@
   ros_type_name: "rosgraph_msgs/msg/Clock"
   gz_type_name: "gz.msgs.Clock"
   direction: GZ_TO_ROS
+- ros_topic_name: "/mnemos/contact"
+  gz_topic_name: "/mnemos/contact"
+  ros_type_name: "ros_gz_interfaces/msg/Contacts"
+  gz_type_name: "gz.msgs.Contacts"
+  direction: GZ_TO_ROS
 - ros_topic_name: "/tf"
   gz_topic_name: "/model/mnemos/tf"
   ros_type_name: "tf2_msgs/msg/TFMessage"

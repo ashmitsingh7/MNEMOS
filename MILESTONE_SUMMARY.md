@@ -42,3 +42,7 @@ A live isolated Gazebo run passed `scripts/check_command_safety.py --exercise`. 
 ## Repeatability check · 2026-12-03
 
 Two more clear-route seeds (231 and 232) reached (0.8, -0.4) m in 6.2 and 6.5 seconds. Two more midpoint-blockage seeds produced one successful goal on seed 234 in 19.9 seconds with 2.65 m of odometry travel and one seed 233 startup timeout while waiting for AMCL. The failed row remains in the ledger. These four runs are a small engineering repeatability check, not the 20-per-cell controlled study. Collision sensing was unavailable, so collision fields remain unobserved.
+
+## Collision instrumentation work · 2026-12-03
+
+Added a Gazebo contact sensor on the robot body, the Gazebo contact system, a `ros_gz_interfaces/msg/Contacts` bridge, and trial-runner logic that counts transitions into contact and marks collision data observed only after receiving the contact stream. The new contact trial on seed 235 completed the blocked route, but its ledger still says collision data was unobserved. The sensor and bridge are present, while live contact publication and counted collision behavior remain unverified. The first sensor bench used `simulation.launch.py`, which does not start the command arbiter, so its published motion command did not exercise the robot. A correct contact bench needs the full-system command path and a controlled contact event.

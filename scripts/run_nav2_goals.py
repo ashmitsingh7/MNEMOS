@@ -17,6 +17,7 @@ import rclpy
 from geometry_msgs.msg import PoseWithCovarianceStamped, PoseStamped
 from nav2_msgs.action import NavigateToPose
 from nav_msgs.msg import Odometry
+from ros_gz_interfaces.msg import Contacts
 from lifecycle_msgs.srv import GetState
 from rclpy.action import ActionClient
 from rclpy.node import Node
@@ -43,7 +44,11 @@ class GoalRunner(Node):
         self.path_length = 0.0
         self.interventions = 0
         self.in_human = False
+        self.contact_events = 0
+        self.active_contacts: set[tuple[str, str]] = set()
+        self.contacts_observed = False
         self.create_subscription(Odometry, '/odom', self._odom, 20)
+        self.create_subscription(Contacts, '/mnemos/contact', self._contacts, 20)
         self.create_subscription(String, '/mnemos/command_arbitration', self._arbitration, 20)
         self.initial_pose_pub = self.create_publisher(PoseWithCovarianceStamped, '/initialpose', 1)
         self.localized = False
@@ -76,6 +81,12 @@ class GoalRunner(Node):
         if self.pose is not None:
             self.path_length += math.dist(self.pose, current)
         self.pose = current
+
+    def _contacts(self, msg: Contacts) -> None:
+        self.contacts_observed = True
+        current = {(c.collision1.name, c.collision2.name) for c in msg.contacts}
+        self.contact_events += len(current - self.active_contacts)
+        self.active_contacts = current
 
     def _arbitration(self, msg: String) -> None:
         try:
@@ -114,6 +125,8 @@ class GoalRunner(Node):
             self.path_length = 0.0
             self.interventions = 0
             self.in_human = False
+            self.contact_events = 0
+            self.active_contacts.clear()
             msg = NavigateToPose.Goal()
             msg.pose = PoseStamped()
             msg.pose.header.frame_id = 'map'
@@ -146,10 +159,10 @@ class GoalRunner(Node):
             configuration=configuration, scenario=scenario, success=success,
             duration_seconds=time.monotonic() - started,
             path_length_meters=self.path_length, interventions=self.interventions,
-            collision_events=collision_count or 0,
+            collision_events=self.contact_events if collision_count is None else collision_count,
             notes=(f"goal={goal}; episodes={episode_source}; "
                    f"memory_dataset={memory_metrics_source or 'unannotated'}; {note}").strip(), seed=seed,
-            collision_observed=collision_count is not None, **memory_metrics)
+            collision_observed=self.contacts_observed or collision_count is not None, **memory_metrics)
 
 
 def main() -> int:

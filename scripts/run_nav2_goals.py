@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Run JSON-defined NavigateToPose goals and append every attempt to the ledger.
 
-Collision counts are marked unobserved unless supplied explicitly. This keeps
-missing collision instrumentation from being reported as zero collisions.
+Collision counts are marked unobserved until the Gazebo contact stream is
+received or a count is supplied explicitly. This avoids treating missing
+instrumentation as zero collisions.
 """
 from __future__ import annotations
 
@@ -45,7 +46,7 @@ class GoalRunner(Node):
         self.interventions = 0
         self.in_human = False
         self.contact_events = 0
-        self.active_contacts: set[tuple[str, str]] = set()
+        self.contact_last_seen: dict[tuple[str, str], float] = {}
         self.contacts_observed = False
         self.create_subscription(Odometry, '/odom', self._odom, 20)
         self.create_subscription(Contacts, '/mnemos/contact', self._contacts, 20)
@@ -84,9 +85,25 @@ class GoalRunner(Node):
 
     def _contacts(self, msg: Contacts) -> None:
         self.contacts_observed = True
-        current = {(c.collision1.name, c.collision2.name) for c in msg.contacts}
-        self.contact_events += len(current - self.active_contacts)
-        self.active_contacts = current
+        now = time.monotonic()
+        current = set()
+        for contact in msg.contacts:
+            first, second = contact.collision1.name, contact.collision2.name
+            first_is_robot = first.startswith('mnemos::')
+            second_is_robot = second.startswith('mnemos::')
+            if first_is_robot != second_is_robot:
+                current.add((first, second))
+
+        release_after = 0.2
+        for pair in current:
+            last_seen = self.contact_last_seen.get(pair)
+            if last_seen is None or now - last_seen > release_after:
+                self.contact_events += 1
+            self.contact_last_seen[pair] = now
+        self.contact_last_seen = {
+            pair: last_seen for pair, last_seen in self.contact_last_seen.items()
+            if now - last_seen <= release_after
+        }
 
     def _arbitration(self, msg: String) -> None:
         try:
@@ -126,7 +143,7 @@ class GoalRunner(Node):
             self.interventions = 0
             self.in_human = False
             self.contact_events = 0
-            self.active_contacts.clear()
+            self.contact_last_seen.clear()
             msg = NavigateToPose.Goal()
             msg.pose = PoseStamped()
             msg.pose.header.frame_id = 'map'

@@ -33,7 +33,7 @@ Earlier debugging also included a failed attempt with the original depth grid, a
 
 ## Obstacle route follow-up · 2026-12-03
 
-A fresh temporary-blockage world placed the movable box at the midpoint of the two-metre route. Nav2 completed the goal in 14.1 seconds with 2.58 m of odometry travel. The trial ledger is local at `results/local/aligned/obstacle_trials.sqlite3`. The action success and route length do not measure physical contacts. Collision sensing and the live human override-to-episode loop remain to be verified.
+A fresh temporary-blockage world placed the movable box at the midpoint of the two-metre route. Nav2 completed the goal in 14.1 seconds with 2.58 m of odometry travel. The trial ledger is local at `results/local/aligned/obstacle_trials.sqlite3`. The action success and route length do not measure physical contacts; live contact sensing was verified separately in the collision instrumentation follow-up below.
 
 ## Human override integration · 2026-12-03
 
@@ -45,4 +45,4 @@ Two more clear-route seeds (231 and 232) reached (0.8, -0.4) m in 6.2 and 6.5 se
 
 ## Collision instrumentation work · 2026-12-03
 
-Added a Gazebo contact sensor on the robot body, the Gazebo contact system, a `ros_gz_interfaces/msg/Contacts` bridge, and trial-runner logic that counts transitions into contact and marks collision data observed only after receiving the contact stream. The new contact trial on seed 235 completed the blocked route, but its ledger still says collision data was unobserved. The sensor and bridge are present, while live contact publication and counted collision behavior remain unverified. The first sensor bench used `simulation.launch.py`, which does not start the command arbiter, so its published motion command did not exercise the robot. A correct contact bench needs the full-system command path and a controlled contact event.
+The first robot-mounted contact sensor did not advertise after the robot was dynamically spawned into Gazebo. Contact sensors are now attached to the static and movable obstacle models loaded with the world; their shared `/mnemos/contact` stream is bridged as `ros_gz_interfaces/msg/Contacts`. A controlled full-system run drove the robot into the movable box and captured the pair `movable_box::link::c` ↔ `mnemos::base_link::body_collision` through ROS. The same stream includes persistent box-to-ground contacts, so the trial runner now counts only robot-to-environment pairs and debounces each pair across sensor publishers. Earlier ledger rows, including seed 235, remain unobserved because they were recorded before the sensor stream worked. New trial-ledger counts should be checked in the next Nav2 blockage run.

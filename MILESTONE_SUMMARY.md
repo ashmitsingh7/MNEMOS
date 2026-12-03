@@ -38,3 +38,7 @@ A fresh temporary-blockage world placed the movable box at the midpoint of the t
 ## Human override integration · 2026-12-03
 
 A live isolated Gazebo run passed `scripts/check_command_safety.py --exercise`. The arbiter remained the sole `/cmd_vel` publisher, honored autonomy and human override, stopped when commands became stale, and enforced its speed limit. A sustained human turn against a forward command emitted intervention event `2991268b-2b78-4535-8051-40c385994b82`. The recorder stored it as an `avoid` episode with 0.90 confidence and 0.61 m nearest lidar return in the default local SQLite store. The test sent synthetic ROS commands and did not test a human keyboard or joystick. No collision sensor was active.
+
+## Repeatability check · 2026-12-03
+
+Two more clear-route seeds (231 and 232) reached (0.8, -0.4) m in 6.2 and 6.5 seconds. Two more midpoint-blockage seeds produced one successful goal on seed 234 in 19.9 seconds with 2.65 m of odometry travel and one seed 233 startup timeout while waiting for AMCL. The failed row remains in the ledger. These four runs are a small engineering repeatability check, not the 20-per-cell controlled study. Collision sensing was unavailable, so collision fields remain unobserved.

@@ -26,6 +26,9 @@ def validate(episode: Episode, current: Episode, *, now: float | None = None,
     if geometry < contradiction_threshold:
         return ValidationResult(ValidationStatus.CONTRADICTED, score, geometry, semantic, age,
                                 tuple(reasons + ['Current geometry contradicts the stored episode.']))
+    if age_seconds > maximum_age_seconds:
+        return ValidationResult(ValidationStatus.OUTDATED, score, geometry, semantic, age,
+                                tuple(reasons + ['Episode exceeds the configured maximum age.']))
     if score >= 0.72:
         return ValidationResult(ValidationStatus.VALID, score, geometry, semantic, age, tuple(reasons))
     if score >= 0.48:

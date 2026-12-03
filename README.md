@@ -13,7 +13,7 @@ MNEMOS is a ROS 2 research platform for studying how a mobile robot can learn fr
 | Memory | Intervention recording, SQLite storage, retrieval, and validation are implemented. The adviser publishes its reasoning for inspection. Integration with Nav2 path costs is pending. |
 | Evaluation | All nine ROS packages built and 66 tests passed at the last verification. The controlled comparison of navigation and memory configurations is pending. |
 
-See the [milestone record](MILESTONE_SUMMARY.md) for the simulation conditions and remaining acceptance work.
+The [milestone record](MILESTONE_SUMMARY.md) lists the simulation conditions. The [completion plan](plan.md) gives the acceptance checks and their results.
 
 ## How it works
 

@@ -19,14 +19,29 @@ from ablation_runner import LAUNCH_PROFILES, SCENARIOS
 
 
 def terminate_group(process: subprocess.Popen) -> None:
-    if process.poll() is not None:
-        return
-    os.killpg(process.pid, signal.SIGINT)
-    try:
-        process.wait(timeout=20)
-    except subprocess.TimeoutExpired:
-        os.killpg(process.pid, signal.SIGTERM)
-        process.wait(timeout=5)
+    # ROS launch can exit before its Gazebo grandchild. Both belong to the
+    # new session created for this attempt, so check the whole process group.
+    for sig, grace in ((signal.SIGINT, 20), (signal.SIGTERM, 5)):
+        try:
+            os.killpg(process.pid, sig)
+        except ProcessLookupError:
+            break
+        deadline = time.monotonic() + grace
+        while time.monotonic() < deadline:
+            parent_exited = process.poll() is not None
+            try:
+                os.killpg(process.pid, 0)
+            except ProcessLookupError:
+                return
+            if parent_exited and sig == signal.SIGINT:
+                break
+            time.sleep(0.1)
+    else:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    process.wait()
 
 
 def main() -> int:

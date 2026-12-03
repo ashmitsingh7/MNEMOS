@@ -1,6 +1,7 @@
 """ROS adapter for memory advice; it publishes an audit record, not /cmd_vel."""
 import json
-from math import atan2
+from math import atan2, isfinite
+from time import monotonic
 
 import rclpy
 from nav_msgs.msg import Odometry
@@ -23,6 +24,10 @@ class MemoryAdvisor(Node):
         self.declare_parameter('minimum_similarity', 0.55)
         self.declare_parameter('contradiction_threshold', 0.25)
         self.declare_parameter('maximum_age_seconds', 60 * 60 * 24 * 21)
+        self.input_timeout = self.declare_parameter('input_timeout_seconds', 2.5).value
+        if not isfinite(self.input_timeout) or self.input_timeout <= 0:
+            raise ValueError('input_timeout_seconds must be finite and positive')
+        self.last_odom = self.last_scan = float('-inf')
         self.declare_parameter('map_session_id', 'default')
         self.declare_parameter('enable_validation', True)
         self.store = EpisodeStore(self.get_parameter('database_path').value)
@@ -40,12 +45,15 @@ class MemoryAdvisor(Node):
                     1 - 2 * (orientation.y * orientation.y + orientation.z * orientation.z))
         position = message.pose.pose.position
         self.pose = (position.x, position.y, yaw)
+        self.last_odom = monotonic()
 
     def _scan(self, message: LaserScan) -> None:
         self.signature = scan_signature(message)
+        self.last_scan = monotonic()
 
     def _advise(self) -> None:
-        if self.pose is None or not self.signature:
+        oldest_input = min(self.last_odom, self.last_scan)
+        if self.pose is None or not self.signature or monotonic() - oldest_input > self.input_timeout:
             self.cost_publisher.publish(Float32(data=0.0))
             return
         current = Episode(EpisodeKind.UNCERTAIN, *self.pose, self.signature,

@@ -3,10 +3,10 @@ from pathlib import Path
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, GroupAction, IncludeLaunchDescription, SetEnvironmentVariable
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import EnvironmentVariable, LaunchConfiguration
 from launch_ros.actions import SetRemap
 from nav2_common.launch import RewrittenYaml
 
@@ -39,5 +39,12 @@ def generate_launch_description():
                               description='Also start simulation (only for a standalone Nav2 session).'),
         DeclareLaunchArgument('seed', default_value='1'),
         SetRemap(src='docking_server:cmd_vel', dst='cmd_vel_nav'),
-        simulation, nav2,
+        simulation,
+        GroupAction([
+            SetEnvironmentVariable(
+                'FASTRTPS_DEFAULT_PROFILES_FILE',
+                EnvironmentVariable('FASTRTPS_DEFAULT_PROFILES_FILE',
+                                    default_value=str(bringup_share / 'config' / 'nav2_fastdds.xml'))),
+            nav2,
+        ]),
     ])

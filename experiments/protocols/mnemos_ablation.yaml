@@ -1,5 +1,12 @@
 name: MNEMOS validated-episodic-navigation ablation
-version: 0.1.0
+version: 0.2.0
+platform: differential-drive warehouse AMR
+map_session: warehouse-v1
+map: src/mnemos_simulation/maps/warehouse.yaml
+goal: experiments/fixtures/warehouse/goal.json
+execution_order_seed: 731
+seeds: [1001, 1020] # inclusive endpoints
+prior: frozen warehouse avoid episode from an explicitly scripted commissioning run
 seed_policy: record each simulator seed; use the same seed set for every configuration
 minimum_trials_per_cell: 20
 configurations:
@@ -17,7 +24,7 @@ configurations:
     launch_arguments: [with_intervention_recorder:=true, with_memory_advisor:=true, with_costmap_audit:=true, enable_memory_validation:=true]
 scenarios:
   familiar_clear:
-    description: Repeated goal on unchanged lab layout.
+    description: Repeated goal on unchanged warehouse picking aisle.
   temporary_blockage:
     description: A movable box blocks a previously successful corridor.
   cleared_passage:
@@ -37,10 +44,9 @@ metrics:
   efficiency: [mean_duration_seconds, mean_path_length_meters]
   memory_specific: [retrieval_precision, contradiction_abstention_rate, stale_memory_reuse_rate]
 integration_boundary: >-
-  The current memory adviser publishes audit advice only; it does not modify
-  Nav2 costmaps or commands. C/D navigation outcomes therefore cannot be
-  interpreted as a causal effect of memory advice. Evaluate memory-specific
-  metrics separately until a safety-tested Nav2 costmap plugin is implemented.
+  C records retrieval decisions. D also enables validation and the Nav2 global
+  costmap layer. Valid positive advice can raise the cost of known free cells.
+  The arbiter owns the final velocity command in every configuration.
 acceptance_rules:
   - Never report an improvement without matched seeds and all failed trials recorded.
   - Reject any configuration that increases collisions relative to A_baseline.

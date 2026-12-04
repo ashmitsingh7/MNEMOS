@@ -34,14 +34,24 @@ def drive(trial, bag, scripted_action):
     speeds = {'w': (0.2, 0.), 'a': (0., 0.8), 'd': (0., -0.8), ' ': (0., 0.)}
     movement = Twist()
     original = None
+    near_freight = False
     moving = False
     sent = False
 
     def observe_autonomy(msg):
         nonlocal moving
-        moving = msg.linear.x >= 0.14
+        moving = msg.linear.x >= (0.08 if scripted_action == 'avoid-blockage' else 0.14)
+
+    def observe_scan(msg):
+        nonlocal near_freight
+        nearest = min((r for r in msg.ranges if msg.range_min <= r <= msg.range_max), default=float('inf'))
+        near_freight = nearest < 0.62
 
     if scripted_action:
+        if scripted_action == 'avoid-blockage':
+            from sensor_msgs.msg import LaserScan
+            from rclpy.qos import qos_profile_sensor_data
+            node.create_subscription(LaserScan, '/scan', observe_scan, qos_profile_sensor_data)
         node.create_subscription(Twist, '/cmd_vel_autonomy', observe_autonomy, 10)
     else:
         original = termios.tcgetattr(sys.stdin)
@@ -56,8 +66,8 @@ def drive(trial, bag, scripted_action):
                 raise RuntimeError('Bag recorder stopped early. Inspect bag.log.')
             if scripted_action:
                 rclpy.spin_once(node, timeout_sec=0.05)
-                if moving and not sent:
-                    movement.linear.x, movement.angular.z = speeds[scripted_action]
+                if moving and not sent and (scripted_action != 'avoid-blockage' or near_freight):
+                    movement.linear.x, movement.angular.z = speeds['a' if scripted_action == 'avoid-blockage' else scripted_action]
                     active_until = time.monotonic() + 1.5
                     sent = True
                 # Bound the publish rate even with queued autonomous messages.
@@ -91,9 +101,10 @@ def main():
     parser.add_argument('directory', type=Path)
     parser.add_argument('--seed', required=True, type=int)
     parser.add_argument('--scenario', choices=SCENARIOS, default='temporary_blockage')
+    parser.add_argument('--environment', choices=('lab', 'warehouse'), default='warehouse')
     parser.add_argument('--domain', type=int, default=79, help='Unused local simulation ROS domain')
     parser.add_argument('--headless', action='store_true', help='Run without the Gazebo window.')
-    parser.add_argument('--scripted-check', choices=('turn', 'wait'),
+    parser.add_argument('--scripted-check', choices=('turn', 'wait', 'avoid-blockage'),
                         help='Run a headless synthetic capture when autonomy moves. No keyboard input.')
     args = parser.parse_args()
     if (not args.scripted_check and not sys.stdin.isatty()) or args.seed < 0 or not 0 <= args.domain <= 101:
@@ -109,13 +120,19 @@ def main():
                       GZ_PARTITION=reference)
     config = 'B_interpretation'
     metadata = dict(bag_reference=reference, seed=args.seed, scenario=args.scenario,
-                    configuration=config, input_device='scripted' if args.scripted_check else 'keyboard')
+                    configuration=config, environment=args.environment, input_device='scripted' if args.scripted_check else 'keyboard')
     (run / 'session.json').write_text(json.dumps(metadata, indent=2) + '\n')
     fixture = ROOT / 'experiments/fixtures/startup'
+    map_file, goal = fixture / 'lab.yaml', fixture / 'goal.json'
+    if args.environment == 'warehouse':
+        map_file = ROOT / 'src/mnemos_simulation/maps/warehouse.yaml'
+        goal = ROOT / 'experiments/fixtures/warehouse/goal.json'
     command = [sys.executable, str(ROOT / 'scripts/run_seeded_trial.py'), '--configuration', config,
                '--scenario', args.scenario, '--seed', str(args.seed), '--bag-reference', reference,
-               '--map', str(fixture / 'lab.yaml'), '--goal', str(fixture / 'goal.json'),
+               '--environment', args.environment, '--map', str(map_file), '--goal', str(goal),
                '--database', 'trial.sqlite3', '--initial-pose', '0', '0', '0']
+    if args.environment == 'warehouse':
+        command += ['--map-session-id', 'warehouse-v1']
     if args.headless or args.scripted_check:
         command.append('--headless')
     with (run / 'bag.log').open('w') as bag_log, (run / 'trial.log').open('w') as trial_log:
@@ -126,7 +143,7 @@ def main():
             trial = subprocess.Popen(command, cwd=run, stdout=trial_log, stderr=subprocess.STDOUT,
                                      start_new_session=True)
             try:
-                return drive(trial, bag, {'turn': 'a', 'wait': ' '}.get(args.scripted_check))
+                return drive(trial, bag, {'turn': 'a', 'wait': ' '}.get(args.scripted_check, args.scripted_check))
             finally:
                 if trial.poll() is None:
                     os.killpg(trial.pid, signal.SIGINT)

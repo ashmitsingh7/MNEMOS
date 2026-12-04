@@ -10,17 +10,21 @@ ROOT = Path(__file__).resolve().parents[1]
 SCENARIOS = ('familiar_clear', 'temporary_blockage', 'cleared_passage', 'novel_obstacle')
 
 
-def create_world(scenario: str, goal_x: float, goal_y: float, destination: Path) -> Path:
+def create_world(scenario: str, goal_x: float, goal_y: float, destination: Path, environment: str = 'warehouse') -> Path:
     if scenario not in SCENARIOS:
         raise ValueError(f'unknown scenario: {scenario}')
-    source = ROOT / 'src/mnemos_simulation/worlds/lab.sdf'
+    if environment not in ('lab', 'warehouse'):
+        raise ValueError(f'unknown environment: {environment}')
+    assets = ROOT / 'src/mnemos_simulation/worlds'
+    source = assets / f'{environment}.sdf'
     tree = ET.parse(source)
     world = tree.getroot().find('world')
     assert world is not None
     original = world.find("model[@name='movable_box']")
     if original is None:
-        raise ValueError('base lab world has no movable_box model to use as a scenario obstacle')
-    world.remove(original)
+        original = ET.parse(assets / 'lab.sdf').find("world/model[@name='movable_box']")
+    else:
+        world.remove(original)
 
     if scenario in ('temporary_blockage', 'novel_obstacle'):
         x, y = goal_x * 0.5, goal_y * 0.5
@@ -44,14 +48,16 @@ def create_world(scenario: str, goal_x: float, goal_y: float, destination: Path)
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--environment', choices=('lab', 'warehouse'), default='warehouse')
     parser.add_argument('--scenario', choices=SCENARIOS, required=True)
     parser.add_argument('--goal-x', type=float, required=True)
     parser.add_argument('--goal-y', type=float, required=True)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
-    if not all(map(lambda value: abs(value) < 3.0, (args.goal_x, args.goal_y))):
-        parser.error('goal coordinates must be within the lab bounds (-3, 3)')
-    path = create_world(args.scenario, args.goal_x, args.goal_y, args.output)
+    xmax, ymax = (3, 3) if args.environment == 'lab' else (6.5, 4.5)
+    if not (abs(args.goal_x) < xmax and abs(args.goal_y) < ymax):
+        parser.error('goal coordinates are outside the selected environment')
+    path = create_world(args.scenario, args.goal_x, args.goal_y, args.output, args.environment)
     print(path)
     return 0
 

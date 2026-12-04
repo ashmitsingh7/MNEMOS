@@ -2,7 +2,7 @@
 
 **Memory-Driven Navigation through Experience and Spatial Reasoning**
 
-MNEMOS is a ROS 2 research platform for studying how a mobile robot can learn from human corrections. Consider an operator steering around a box in a familiar passage. The robot records the intervention alongside its pose and lidar scan. When it returns, it can retrieve the episode and check whether the box is still there before recommending that the passage be avoided again.
+MNEMOS is a ROS 2 research platform for a simulated warehouse autonomous mobile robot (AMR) that learns from operator corrections. The differential-drive carrier has a 0.54 × 0.42 m chassis and a flat load deck. It navigates picking aisles between pallet racks and a receiving dock. Consider an operator steering around a box in a familiar passage. The robot records the intervention alongside its pose and lidar scan. When it returns, it can retrieve the episode and check whether the box is still there before recommending that the passage be avoided again.
 
 ## Project status
 
@@ -40,29 +40,16 @@ Run the commands below from the repository root with both setup files sourced.
 
 ## Run a simulation trial
 
-**1. Capture a map.** This starts a headless simulation, drives the robot using lidar clearance, and exports the latest occupancy grid once the motion and sensor checks pass. The YAML file, PGM image, and launch log are written together. The verified run used native graphics with `LIBGL_ALWAYS_SOFTWARE` unset.
-
-```bash
-python3 scripts/capture_mapping_run.py \
-  --output results/local/lab/lab.yaml --seed 1 --duration 32
-```
-
-**2. Select a goal.** Inspect the PGM and use the origin and resolution in the YAML to choose a reachable point in observed free space. Coordinates are in metres in the map frame and yaw is in radians. The following values reproduce the target used in trial 106, which exercises localization, planning, and control in the clear lab.
-
-```bash
-echo '{"x": 1.0, "y": 0.0, "yaw": 0.0}' > results/local/lab/goal.json
-```
-
-**3. Start the baseline.** The runner launches a fresh simulation, checks ownership of the velocity command topic, initializes localization, and submits the goal. It records the Nav2 outcome, elapsed time, odometry distance, and interventions in SQLite.
+The default Gazebo world is a 14 × 10 m warehouse. The packaged 5 cm occupancy grid includes walls, pallet racks and the receiving dock. Movable freight appears in the live lidar scan. To watch a delivery through a blocked aisle, run the following from the sourced workspace. Add `--headless` for an unattended trial.
 
 ```bash
 python3 scripts/run_seeded_trial.py \
-  --configuration A_baseline --scenario familiar_clear --seed 106 \
-  --map results/local/lab/lab.yaml --goal results/local/lab/goal.json \
-  --initial-pose 0 0 0 --headless
+  --configuration A_baseline --scenario temporary_blockage --seed 906 \
+  --environment warehouse --map src/mnemos_simulation/maps/warehouse.yaml \
+  --goal experiments/fixtures/warehouse/goal.json --initial-pose 0 0 0
 ```
 
-Read the printed `success` field for the navigation outcome. The runner can exit normally after recording a failed goal. The default ledger is `results/trials.sqlite3`, and launch logs are under `results/runtime_logs/`. Collision counts require a separate observation.
+The runner starts AMCL at the aisle entrance and submits a delivery goal at (3.2, 0.1) m. Inspect the ledger's `success`, `collision_observed` and `collision_events` fields for the outcome. Step 6 freezes a separate randomized manifest, immutable inputs and a common warehouse memory for C and D. The [study workflow](plan.md#steps-6-and-7) includes the unattended runner and progress command.
 
 ## Experiment design
 
@@ -75,7 +62,7 @@ The protocol compares four configurations on the same simulator seeds across a f
 | C · Episodic memory | B plus retrieval of prior episodes |
 | D · Validated memory | C plus checks against current observations |
 
-The protocol tracks goal success, interventions, travel time, path length, and observed collisions. Labeled cases support separate measures of retrieval precision, abstention on contradictory evidence, and stale memory reuse. While memory output is advisory, the C and D runs can evaluate those decisions. Measuring their effect on motion requires the planned Nav2 integration.
+The protocol tracks goal success, interventions, travel time, path length, and observed collisions. Labeled cases support separate measures of retrieval precision, abstention on contradictory evidence, and stale memory reuse. Configuration D passes validated spatial advice to the Nav2 global costmap. The experiment records its navigation outcomes alongside the other three configurations.
 
 ## Repository guide
 

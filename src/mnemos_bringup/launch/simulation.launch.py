@@ -38,7 +38,7 @@ def generate_launch_description():
     readiness = Node(package='mnemos_slam', executable='readiness_monitor', output='screen',
                      parameters=[{'use_sim_time': use_sim_time}])
     return LaunchDescription([
-        DeclareLaunchArgument('world', default_value=str(sim_share / 'worlds' / 'lab.sdf'),
+        DeclareLaunchArgument('world', default_value=str(sim_share / 'worlds' / 'warehouse.sdf'),
                               description='Absolute path to a Gazebo Harmonic SDF world.'),
         DeclareLaunchArgument('use_sim_time', default_value='true'),
         DeclareLaunchArgument('headless', default_value='false'),

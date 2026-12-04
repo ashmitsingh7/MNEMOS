@@ -91,8 +91,10 @@ class GoalRunner(Node):
             first, second = contact.collision1.name, contact.collision2.name
             first_is_robot = first.startswith('mnemos::')
             second_is_robot = second.startswith('mnemos::')
+            if first.startswith('ground::') or second.startswith('ground::'):
+                continue
             if first_is_robot != second_is_robot:
-                current.add((first, second))
+                current.add(tuple(sorted((first, second))))
 
         release_after = 0.2
         for pair in current:
@@ -144,6 +146,7 @@ class GoalRunner(Node):
             self.in_human = False
             self.contact_events = 0
             self.contact_last_seen.clear()
+            self.contacts_observed = False
             msg = NavigateToPose.Goal()
             msg.pose = PoseStamped()
             msg.pose.header.frame_id = 'map'

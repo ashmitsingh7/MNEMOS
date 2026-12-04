@@ -49,6 +49,9 @@ def main() -> int:
     parser.add_argument('--configuration', choices=tuple(LAUNCH_PROFILES), required=True)
     parser.add_argument('--scenario', choices=SCENARIOS, required=True)
     parser.add_argument('--seed', type=int, required=True)
+    parser.add_argument('--environment', choices=('lab', 'warehouse'),
+                        help='Defaults to lab for the archived lab fixture and warehouse otherwise.')
+    parser.add_argument('--map-session-id', help='Stable map identity when replaying frozen episodes.')
     parser.add_argument('--map', type=Path, required=True)
     parser.add_argument('--goal', type=Path, required=True)
     parser.add_argument('--database', type=Path, default=Path('results/trials.sqlite3'))
@@ -96,7 +99,8 @@ def main() -> int:
     prepare_command = [
         sys.executable, str(ROOT / 'scripts/prepare_scenario_world.py'),
         '--scenario', args.scenario, '--goal-x', str(goal_x), '--goal-y', str(goal_y),
-        '--output', str(scenario_world),
+        '--output', str(scenario_world), '--environment', args.environment or (
+            'lab' if args.map.resolve() == ROOT / 'experiments/fixtures/startup/lab.yaml' else 'warehouse'),
     ]
     subprocess.run(prepare_command, check=True)
     launch_args = [
@@ -107,6 +111,8 @@ def main() -> int:
         f'database_path:={episode_database.resolve()}',
         *LAUNCH_PROFILES[args.configuration],
     ]
+    if args.map_session_id:
+        launch_args.append(f'map_session_id:={args.map_session_id}')
     if args.bag_reference:
         launch_args.append(f'bag_reference:={args.bag_reference}')
     launch: subprocess.Popen | None = None

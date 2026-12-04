@@ -57,9 +57,9 @@ def generate_launch_description():
         DeclareLaunchArgument('use_sim_time', default_value='true'),
         DeclareLaunchArgument('seed', default_value='1'),
         DeclareLaunchArgument('headless', default_value='false'),
-        DeclareLaunchArgument('world', default_value=str(simulation_share / 'worlds' / 'lab.sdf')),
+        DeclareLaunchArgument('world', default_value=str(simulation_share / 'worlds' / 'warehouse.sdf')),
         DeclareLaunchArgument('with_navigation', default_value='false'),
-        DeclareLaunchArgument('map', default_value='',
+        DeclareLaunchArgument('map', default_value=str(simulation_share / 'maps' / 'warehouse.yaml'),
                               description='Saved map YAML, required when with_navigation:=true.'),
         DeclareLaunchArgument('map_session_id', default_value=IfElseSubstitution(
             LaunchConfiguration('with_navigation'), map_path, 'default')),

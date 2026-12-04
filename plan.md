@@ -40,7 +40,7 @@ python3 scripts/check_startup_series.py "$series"
 
 For an unattended rehearsal, source ROS Jazzy and the built workspace, then run `python3 scripts/check_operator_pipeline.py results/local/step5-rehearsal` in a fresh directory. It launches two headless Nav2 trials, deliberately turns in the development trial and waits in the held-out trial, freezes the split, scores the scripted labels twice and requires identical reports. This exercises the ROS bag and scoring workflow with explicitly synthetic inputs.
 
-For a measured study, source ROS Jazzy and the built workspace. In the repository root, start each recording in a fresh directory. The default configuration runs Gazebo with the intervention recorder active and the memory adviser disabled. Watch Gazebo and focus the capture terminal to enter corrections. W advances, A and D turn, Space stops, and R releases. Each key holds override for 0.8 seconds. Let Nav2 finish to record its outcome. Use Q to interrupt a run.
+For the archived lab protocol, add `--environment lab` to both capture commands. For a new warehouse study, use warehouse recordings for both splits. For a measured study, source ROS Jazzy and the built workspace. In the repository root, start each recording in a fresh directory. The default configuration runs Gazebo with the intervention recorder active and the memory adviser disabled. Watch Gazebo and focus the capture terminal to enter corrections. W advances, A and D turn, Space stops, and R releases. Each key holds override for 0.8 seconds. Let Nav2 finish to record its outcome. Use Q to interrupt a run.
 
 ```bash
 source /opt/ros/jazzy/setup.bash
@@ -67,14 +67,17 @@ Inspect the confusion matrix, per-episode predictions, retrieval queries, valida
 
 ### Steps 6 and 7
 
-Use the frozen study ledger and labeled evidence produced by the preceding steps.
+Step 6 uses the warehouse AMR, the packaged warehouse map and a delivery at (3.2, 0.1) m. Run the clear-aisle preflight in a new directory and the blocked-aisle preflight with `capture_operator.py --scripted-check avoid-blockage --environment warehouse`. The freeze command checks both measured navigation outcomes, contact observability and world geometry. It requires a spatially anchored warehouse avoid episode and records the source bag digest and input device. This prior supports an unattended simulation comparison. Step 5's human-label evaluation remains separate.
 
 ```bash
-python3 experiments/runners/ablation_runner.py --seeds {1001..1020} \
-  --manifest results/study-manifest.csv
-python3 scripts/report_ablation.py --database "$STUDY_LEDGER" --minimum-trials 20 \
-  --output results/study-report.json
+python3 scripts/warehouse_study.py freeze "$STUDY" --clear "$CLEAR_RUN" --blocked "$BLOCKED_CAPTURE"
+python3 scripts/warehouse_study.py run "$STUDY"
+python3 scripts/warehouse_study.py status "$STUDY"
+python3 scripts/report_ablation.py --database "$STUDY/trials.sqlite3" --minimum-trials 20 \
+  --output "$STUDY/report.json"
 ```
+
+Use a clean checkout of the frozen revision and its built ROS installation when resuming a study. The manifest uses shuffle seed 731 and the same 20 simulator seeds in each cell. Each attempt has its own directory and ledger. A navigation failure remains in the comparison. Only attempts without a trial row get one infrastructure retry. The status command reports remaining trials and collision-observed pairs against A for each configuration and scenario. Require 320 recorded outcomes and 20 observed pairs in every comparison before publishing a Step 6 result.
 
 ## Execution record
 
@@ -99,3 +102,5 @@ Step 4 implementation and deterministic simulation gate passed. The layer is dis
 
 - Step 5 capture and scoring passed an unattended end-to-end rehearsal in `results/local/step5-automated-1`. Seeds 506 and 507 each reached the goal and produced one linked episode in a separate bag. The held-out scripted stop was classified as avoid, giving one error in one example. Retrieval returned one irrelevant episode. The controlled matched, contradicted and expired cases yielded biases of 0.35, 0 and 0. Repeated scoring produced identical report bytes. The full suite passed all 72 tests.
 - The first operator recording, `results/local/operator-dev-501`, contains 15 episodes. All 15 resolve to complete override intervals, with zero unmatched override intervals. The navigation action was interrupted before returning a goal result. The local review packet is `observations.json` in the session directory. The measured Step 5 gate remains open pending a distinct held-out operator recording and reviewed labels.
+
+- The first clear-warehouse preflight (seed 902) completed navigation with collision observation unavailable. A floor contact sensor now reports wheel and caster contact in a clear aisle, and the counter excludes ordinary ground contact. Fresh preflights in the clear aisle (904) and with the movable blockage (905) both reached the delivery goal with collision observation active and zero recorded collisions. Seed 905 produced a scripted avoid episode at approximately (0.63, -0.22) m in the warehouse map. The full suite passed 75 tests.

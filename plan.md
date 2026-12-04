@@ -73,11 +73,12 @@ Step 6 uses the warehouse AMR, the packaged warehouse map and a delivery at (3.2
 python3 scripts/warehouse_study.py freeze "$STUDY" --clear "$CLEAR_RUN" --blocked "$BLOCKED_CAPTURE"
 python3 scripts/warehouse_study.py run "$STUDY"
 python3 scripts/warehouse_study.py status "$STUDY"
+python3 scripts/audit_warehouse_study.py "$STUDY"
 python3 scripts/report_ablation.py --database "$STUDY/trials.sqlite3" --minimum-trials 20 \
   --output "$STUDY/report.json"
 ```
 
-Use a clean checkout of the frozen revision and its built ROS installation when resuming a study. The manifest uses shuffle seed 731 and the same 20 simulator seeds in each cell. Each attempt has its own directory and ledger. A navigation failure remains in the comparison. Only attempts without a trial row get one infrastructure retry. The status command reports remaining trials and collision-observed pairs against A for each configuration and scenario. Require 320 recorded outcomes and 20 observed pairs in every comparison before publishing a Step 6 result.
+Use a clean checkout of the frozen revision and its built ROS installation when resuming a study. The manifest uses shuffle seed 731 and the same 20 simulator seeds in each cell. Each attempt has its own directory and ledger. A navigation failure remains in the comparison. Only attempts without a trial row get one infrastructure retry. The status command reports remaining trials and collision-observed pairs against A for each configuration and scenario. The audit waits for the active run to finish, verifies the frozen input hashes, and matches each ledger row to one per-attempt database. Its result is saved in `step6-audit.json`. Require 320 verified outcomes and 20 observed pairs in every comparison before publishing a Step 6 result.
 
 ## Execution record
 

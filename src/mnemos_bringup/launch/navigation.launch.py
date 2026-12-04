@@ -17,7 +17,9 @@ def generate_launch_description():
     params = bringup_share / 'config' / 'nav2_params.yaml'
     map_path = LaunchConfiguration('map')
     configured_params = RewrittenYaml(
-        source_file=str(params), param_rewrites={'yaml_filename': map_path},
+        source_file=str(params), param_rewrites={'yaml_filename': map_path,
+            'memory_enabled': LaunchConfiguration('memory_enabled'),
+            'memory_session': LaunchConfiguration('map_session_id')},
         convert_types=True)
     use_sim_time = LaunchConfiguration('use_sim_time')
     with_simulation = LaunchConfiguration('with_simulation')
@@ -33,7 +35,9 @@ def generate_launch_description():
                           'autostart': 'true', 'use_composition': 'False'}.items(),
     )
     return LaunchDescription([
+        DeclareLaunchArgument('memory_enabled', default_value='false'),
         DeclareLaunchArgument('map', description='Absolute path to a Nav2 map YAML file.'),
+        DeclareLaunchArgument('map_session_id', default_value=map_path),
         DeclareLaunchArgument('use_sim_time', default_value='true'),
         DeclareLaunchArgument('with_simulation', default_value='false',
                               description='Also start simulation (only for a standalone Nav2 session).'),

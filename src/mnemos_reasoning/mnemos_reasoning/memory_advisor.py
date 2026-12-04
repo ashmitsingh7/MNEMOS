@@ -1,7 +1,7 @@
 """ROS adapter for memory advice; it publishes an audit record, not /cmd_vel."""
 import json
 from math import atan2, isfinite
-from time import monotonic
+from time import monotonic, time
 
 import rclpy
 from nav_msgs.msg import Odometry
@@ -51,16 +51,24 @@ class MemoryAdvisor(Node):
         self.signature = scan_signature(message)
         self.last_scan = monotonic()
 
+    def _abstain(self, reason):
+        self.cost_publisher.publish(Float32(data=0.0))
+        self.audit_publisher.publish(String(data=json.dumps({
+            'action': 'abstain', 'cost_bias': 0.0, 'explanation': [reason],
+        })))
+
     def _advise(self) -> None:
         oldest_input = min(self.last_odom, self.last_scan)
         if self.pose is None or not self.signature or monotonic() - oldest_input > self.input_timeout:
-            self.cost_publisher.publish(Float32(data=0.0))
+            self._abstain('Missing or stale live input')
             return
         current = Episode(EpisodeKind.UNCERTAIN, *self.pose, self.signature,
                          map_session_id=self.get_parameter('map_session_id').value)
-        matches = retrieve(self.store.recent(), current, self.get_parameter('minimum_similarity').value, limit=1)
+        candidates = [episode for episode in self.store.recent()
+                      if episode.map_session_id == current.map_session_id]
+        matches = retrieve(candidates, current, self.get_parameter('minimum_similarity').value, limit=1)
         if not matches:
-            self.cost_publisher.publish(Float32(data=0.0))
+            self._abstain('No matching episode in this map session')
             return
         episode, similarity = matches[0]
         if not self.get_parameter('enable_validation').value:
@@ -72,15 +80,19 @@ class MemoryAdvisor(Node):
                 'explanation': ['Retrieved matching episode; validation disabled for this ablation arm.'],
             })))
             return
-        recommendation = advise(episode, similarity, validate(
+        validation = validate(
             episode, current,
             contradiction_threshold=self.get_parameter('contradiction_threshold').value,
-            maximum_age_seconds=self.get_parameter('maximum_age_seconds').value))
+            maximum_age_seconds=self.get_parameter('maximum_age_seconds').value)
+        recommendation = advise(episode, similarity, validation)
         self.cost_publisher.publish(Float32(data=recommendation.cost_bias))
         self.audit_publisher.publish(String(data=json.dumps({
             'episode_id': episode.identifier, 'action': recommendation.action,
             'confidence': recommendation.confidence, 'cost_bias': recommendation.cost_bias,
-            'validation_enabled': True, 'explanation': recommendation.explanation,
+            'validation_enabled': True, 'validation_status': validation.status.value,
+            'frame_id': 'map', 'map_x': episode.map_x, 'map_y': episode.map_y,
+            'map_session_id': episode.map_session_id, 'expires_at': time() + 2.0,
+            'explanation': recommendation.explanation,
         })))
 
 

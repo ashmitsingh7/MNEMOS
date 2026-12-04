@@ -64,4 +64,6 @@ Starting revision `e25dff9`. The previous seed 244 blockage run reached the goal
 | 244 | 19.71 | 0.174 | 0 |
 | 245 | 21.39 | 0.176 | 0 |
 
-Step 4 is open. Its first deliverable is an episode-backed region that Nav2 can locate in the map frame and remove on expiry. Steps 5–7 await implementation or evidence. Some ROS processes still log errors on teardown after the measured trial, which remains a follow-up for running the larger study.
+Step 4 implementation and deterministic simulation gate passed. The layer is disabled by default, accepts only validated advice for the configured map session, applies cost to free cells within 0.55 m of the recorded map position, and removes it when advice expires or validation abstains. Steps 5–7 await evidence or implementation. Some ROS processes still log errors on teardown after the measured trial, which remains a follow-up for running the larger study.
+
+- Step 4 passed with `source /opt/ros/jazzy/setup.bash && source install/setup.bash && ROS_DOMAIN_ID=65 python3 scripts/check_memory_route.py --output results/local/step4-d`. The baseline route used the upper corridor. The fixed-clock recorded intervention resolved to map position (0, 0.575) and changed 110 free cells. Valid advice selected the lower corridor. Contradicted geometry, an expired episode, and adviser disconnection each restored the baseline route and complete costmap snapshot. Occupied and unknown cell checks passed. `/cmd_vel` had one publisher, the command arbiter.

@@ -6,6 +6,8 @@ import rclpy
 from geometry_msgs.msg import PoseStamped, Twist
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
+from rclpy.time import Time
+from tf2_ros import Buffer, TransformException, TransformListener
 from sensor_msgs.msg import LaserScan
 from std_msgs.msg import Bool, String
 
@@ -24,6 +26,10 @@ class InterventionRecorder(Node):
         self.declare_parameter('map_session_id', 'default')
         self.declare_parameter('bag_reference', '')
         self.store = EpisodeStore(self.get_parameter('database_path').value)
+        self.tf_buffer = Buffer()
+        self.tf_listener = TransformListener(self.tf_buffer, self)
+        self.odom_stamp = None
+        self.base_frame = None
         self.autonomous = Command(0.0, 0.0)
         self.human = Command(0.0, 0.0)
         self.pose: tuple[float, float, float] | None = None
@@ -53,6 +59,8 @@ class InterventionRecorder(Node):
         yaw = atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
         p = message.pose.pose.position
         self.pose = (p.x, p.y, yaw)
+        self.odom_stamp = Time.from_msg(message.header.stamp)
+        self.base_frame = message.child_frame_id
 
     def _scan(self, message: LaserScan) -> None:
         self.signature = scan_signature(message)
@@ -78,7 +86,16 @@ class InterventionRecorder(Node):
                                self.get_parameter('minimum_duration_seconds').value)
             if result.confidence <= 0.0:
                 return
+            map_x = map_y = None
+            if self.base_frame and self.odom_stamp.nanoseconds > 0:
+                try:
+                    point = self.tf_buffer.lookup_transform(
+                        'map', self.base_frame, self.odom_stamp).transform.translation
+                    map_x, map_y = point.x, point.y
+                except TransformException:
+                    self.get_logger().debug('No map transform for the recorded odometry stamp')
             episode = Episode(result.kind, *self.pose, self.signature,
+                              map_x=map_x, map_y=map_y,
                               command_delta_linear=self.human.linear - self.autonomous.linear,
                               command_delta_angular=self.human.angular - self.autonomous.angular,
                               confidence=result.confidence, evidence=result.evidence,

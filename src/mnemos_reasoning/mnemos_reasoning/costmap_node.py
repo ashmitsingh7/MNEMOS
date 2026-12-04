@@ -51,6 +51,10 @@ class MnemosCostmapNode(Node):
     def _advice(self, message: String) -> None:
         try:
             payload = json.loads(message.data)
+            if payload.get("action") == "abstain":
+                self.adapter.clear()
+                self.last_advice_at = None
+                return
             episode_id = payload.get("episode_id")
             bias = float(payload.get("cost_bias", 0.0))
             explanation = payload.get("explanation", [])

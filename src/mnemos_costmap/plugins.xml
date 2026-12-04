@@ -1,0 +1,5 @@
+<library path="memory_layer">
+  <class type="mnemos_costmap::MemoryLayer" base_class_type="nav2_costmap_2d::Layer">
+    <description>Raise free-space traversal costs around a validated correction.</description>
+  </class>
+</library>

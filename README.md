@@ -10,8 +10,8 @@ MNEMOS is a ROS 2 research platform for studying how a mobile robot can learn fr
 | --- | --- |
 | Mapping | A 32-second Gazebo lab run produced a 184 × 187 occupancy grid at 0.05 m per cell. The Nav2 map server loaded the exported map. |
 | Navigation | AMCL and Nav2 reached the one-metre baseline goal and a two-metre goal with a box at the route midpoint. Final Gazebo positions were within 0.19 m of both targets. |
-| Memory | Intervention recording, SQLite storage, retrieval, and validation are implemented. The adviser publishes its reasoning for inspection. Integration with Nav2 path costs is pending. |
-| Evaluation | All nine ROS packages built and 66 tests passed at the last verification. The controlled comparison of navigation and memory configurations is pending. |
+| Memory | Intervention recording, SQLite storage, retrieval, validation, and an optional bounded global costmap layer are implemented. Memory advice stays disabled by default and applies only to validated free-space regions in the matching map session. |
+| Evaluation | Mapping, navigation, collision observation, startup and deterministic costmap route checks have passed in simulation. The controlled comparison of navigation and memory configurations is pending. |
 
 The [milestone record](MILESTONE_SUMMARY.md) lists the simulation conditions. The [completion plan](plan.md) gives the acceptance checks and their results.
 

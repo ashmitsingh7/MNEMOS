@@ -23,6 +23,8 @@ class EpisodeStore:
         ('pose_x', 'REAL NOT NULL'),
         ('pose_y', 'REAL NOT NULL'),
         ('pose_yaw', 'REAL NOT NULL'),
+        ('map_x', 'REAL'),
+        ('map_y', 'REAL'),
         ('goal_x', 'REAL'),
         ('goal_y', 'REAL'),
         ('map_session_id', 'TEXT'),
@@ -44,6 +46,7 @@ class EpisodeStore:
 
     def _initialize(self) -> None:
         with self._connect() as connection:
+            connection.execute('BEGIN IMMEDIATE')
             connection.execute('CREATE TABLE IF NOT EXISTS episodes (' +
                                ', '.join(f'{name} {definition}' for name, definition in self._COLUMNS) + ')')
             # Migrate older databases by adding any missing columns.

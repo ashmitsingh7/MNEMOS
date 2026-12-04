@@ -6,7 +6,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, GroupAction, IncludeLaunchDescription
 from launch.conditions import IfCondition, UnlessCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import AndSubstitution, IfElseSubstitution, LaunchConfiguration
 
 
 def generate_launch_description():
@@ -35,6 +35,7 @@ def generate_launch_description():
     cognitive = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(str(bringup_share / 'launch' / 'cognitive.launch.py')),
         launch_arguments={
+            'map_session_id': LaunchConfiguration('map_session_id'),
             'with_intervention_recorder': with_intervention_recorder,
             'with_memory_advisor': with_memory_advisor,
             'with_costmap_audit': with_costmap_audit,
@@ -46,6 +47,8 @@ def generate_launch_description():
         PythonLaunchDescriptionSource(str(bringup_share / 'launch' / 'navigation.launch.py')),
         condition=IfCondition(LaunchConfiguration('with_navigation')),
         launch_arguments={
+            'memory_enabled': AndSubstitution(with_memory_advisor, enable_memory_validation),
+            'map_session_id': LaunchConfiguration('map_session_id'),
             'map': map_path, 'use_sim_time': use_sim_time, 'with_simulation': 'false',
         }.items(),
     )
@@ -57,6 +60,8 @@ def generate_launch_description():
         DeclareLaunchArgument('with_navigation', default_value='false'),
         DeclareLaunchArgument('map', default_value='',
                               description='Saved map YAML, required when with_navigation:=true.'),
+        DeclareLaunchArgument('map_session_id', default_value=IfElseSubstitution(
+            LaunchConfiguration('with_navigation'), map_path, 'default')),
         DeclareLaunchArgument('with_intervention_recorder', default_value='true'),
         DeclareLaunchArgument('with_memory_advisor', default_value='true'),
         DeclareLaunchArgument('with_costmap_audit', default_value='true'),

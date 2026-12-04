@@ -49,6 +49,9 @@ class Episode:
     created_at: float = field(default_factory=time)
     identifier: str = field(default_factory=lambda: str(uuid4()))
 
+    map_x: float | None = None
+    map_y: float | None = None
+
     def to_record(self) -> dict[str, Any]:
         record = asdict(self)
         record['kind'] = self.kind.value

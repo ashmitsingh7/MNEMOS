@@ -41,6 +41,7 @@ def generate_launch_description():
             'with_costmap_audit': with_costmap_audit,
             'enable_memory_validation': enable_memory_validation,
             'database_path': database_path,
+            'bag_reference': LaunchConfiguration('bag_reference'),
         }.items(),
     )
     navigation = IncludeLaunchDescription(
@@ -66,6 +67,7 @@ def generate_launch_description():
         DeclareLaunchArgument('with_memory_advisor', default_value='true'),
         DeclareLaunchArgument('with_costmap_audit', default_value='true'),
         DeclareLaunchArgument('enable_memory_validation', default_value='true'),
+        DeclareLaunchArgument('bag_reference', default_value=''),
         DeclareLaunchArgument('database_path', default_value='~/.ros/mnemos_episodes.sqlite3'),
         DeclareLaunchArgument('slam_database_path', default_value='~/.ros/mnemos_slam.db'),
         GroupAction([simulation]), GroupAction([slam]),

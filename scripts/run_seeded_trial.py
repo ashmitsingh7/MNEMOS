@@ -56,6 +56,7 @@ def main() -> int:
     parser.add_argument('--goal-timeout', type=float, default=120.0)
     parser.add_argument('--startup-timeout', type=float, default=90.0)
     parser.add_argument('--headless', action='store_true', help='Run Gazebo without its GUI.')
+    parser.add_argument('--bag-reference', help='Recording identifier saved with each new episode.')
     parser.add_argument('--memory-metrics', type=Path,
                         help='Optional JSON metric annotations; omit until labeled evidence exists.')
     parser.add_argument('--prior-episodes-db', type=Path,
@@ -106,6 +107,8 @@ def main() -> int:
         f'database_path:={episode_database.resolve()}',
         *LAUNCH_PROFILES[args.configuration],
     ]
+    if args.bag_reference:
+        launch_args.append(f'bag_reference:={args.bag_reference}')
     launch: subprocess.Popen | None = None
     # Preserve previous attempts, including when a seed is repeated on a new map.
     with log_path.open('a') as log:

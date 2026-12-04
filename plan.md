@@ -8,7 +8,7 @@ Run from the repository root on ROS 2 Jazzy. Use a fresh results directory for e
 | 2. Expire memory evidence | Exercise validation and the adviser's actual callbacks with a fixed clock, a matching avoid episode and known odometry and lidar inputs. Run the focused command below. | A fresh match yields positive bias at most 0.35. An episode older than the configured maximum yields OUTDATED and zero bias. Missing or expired scan **or** odometry yields zero. Fresh inputs restore the positive decision. |
 | 3. Reproduce localization startup | Run the blockage trial below in fresh simulation processes for seeds 233, 244 and 245. Inspect the ledger and the final Gazebo pose in each launch log. Diagnose any failure, retain its row and rerun the same seed after the fix. | Each seed initializes AMCL and reaches (1.8, 0.1) within the 45 s action deadline. World endpoint error ≤0.25 m, collision_observed=1 and collision_events=0. Report each seed separately. |
 | 4. Integrate spatial advice with Nav2 | Give advice an episode ID, map/session, frame, location and expiry. Consume it in the global costmap. Use a frozen two-corridor grid and identical start/goal for baseline, valid avoid, contradicted, expired and disconnected cases. Capture master-grid cells and the Nav2 global plan for each. | Baseline selects the shorter corridor. Valid avoid raises costs only inside its designated free-space region and selects the alternate corridor. In all three fallback cases the grid and route return to baseline. Every occupied, inflated and unknown cell retains its original value. The command arbiter remains the sole final velocity publisher. |
-| 5. Capture and label operator experience | Record joystick or keyboard corrections with their ROS bags. Link episodes to trial, bag, session and outcome. Freeze distinct development and held-out bag lists and thresholds before evaluation. Run the labeled-data command below. | Every held-out label resolves to a bag interval and episode. Report the intervention classifier's confusion matrix by label, including uncertain cases. No bag occurs in both splits. The report flags measured data and gives denominators for retrieval, contradictory and stale cases. Every contradicted or expired fixture yields zero influence. Report measured errors as well as successes. |
+| 5. Capture and label operator experience | Record joystick or keyboard corrections with their ROS bags. Link episodes to trial, bag, session and outcome. Freeze distinct development and held-out bag lists and thresholds before evaluation. Use the capture, freeze and score commands below. | Every held-out label resolves to a bag interval and episode. Report the intervention classifier's confusion matrix by label, including uncertain cases. No bag occurs in both splits. The report flags measured data and gives denominators for retrieval, contradictory and stale cases. Every contradicted or expired fixture yields zero influence. Report measured errors as well as successes. |
 | 6. Execute the frozen experiment | Generate the manifest below and run the 4 configurations across 4 scenarios on the same 20 seeds in a recorded randomized order. Save input map, prior episodes, parameters and software revision. Keep all attempts including startup failures. Verify collision observability on clear worlds as well as worlds with a box before collecting data. | 320 unique planned configuration/scenario/seed triples. Match all 320 to recorded outcomes, flag retries separately, and verify all 16 cells have the same 20 distinct seeds. Each comparison has 20 collision-observed pairs. An unobserved count is missing data. |
 | 7. Publish reproducible results | Generate the report below twice from the frozen ledger and compare with `cmp`. Publish the protocol, evidence references, failure cases and confidence intervals. | Reports compare byte-for-byte, complete_protocol and memory_metrics_complete are true, and every paired claim has the specified seed coverage. Record collision safety for each comparison, including any failure. An adverse result is reportable. |
 
@@ -36,11 +36,40 @@ series=$(mktemp -d "$repo/results/local/startup-XXXXXX")
 python3 scripts/check_startup_series.py "$series"
 ```
 
-For steps 5–7, supply the measured dataset, provenance reference and frozen study ledger produced by the preceding steps.
+### Step 5 operator study
+
+For an unattended rehearsal, source ROS Jazzy and the built workspace, then run `python3 scripts/check_operator_pipeline.py results/local/step5-rehearsal` in a fresh directory. It launches two headless Nav2 trials, deliberately turns in the development trial and waits in the held-out trial, freezes the split, scores the scripted labels twice and requires identical reports. This exercises the ROS bag and scoring workflow with explicitly synthetic inputs.
+
+For a measured study, source ROS Jazzy and the built workspace. In the repository root, start each recording in a fresh directory. The default configuration runs Gazebo with the intervention recorder active and the memory adviser disabled. Watch Gazebo and focus the capture terminal to enter corrections. W advances, A and D turn, Space stops, and R releases. Each key holds override for 0.8 seconds. Let Nav2 finish to record its outcome. Use Q to interrupt a run.
 
 ```bash
-python3 scripts/evaluate_memory_dataset.py --input "$LABELS" --data-kind measured \
-  --source "$BAG_MANIFEST" --seed 1 --output results/held-out.json
+source /opt/ros/jazzy/setup.bash
+source install/setup.bash
+study=results/local
+python3 scripts/capture_operator.py "$study/operator-dev-501" --seed 501
+python3 scripts/capture_operator.py "$study/operator-held-502" --seed 502 --scenario novel_obstacle
+python3 scripts/operator_study.py freeze "$study/operator-manifest.json" \
+  --development "$study/operator-dev-501" --held-out "$study/operator-held-502"
+python3 scripts/operator_study.py template "$study/operator-manifest.json" "$study/operator-labels.json"
+```
+
+The manifest binds both splits, trial outcomes, session identifiers, bag intervals, input file hashes and scoring thresholds. Keep it with the evidence. The freeze command accepts multiple directories per split. To inspect a single recording before freezing, use `python3 scripts/operator_study.py inspect SESSION OUTPUT.json`. Its observations include the commands, pose and bag-relative time of each correction. The bag and episode database share the host wall clock. Each event UUID must match a stored episode created inside a complete override interval, with at most one second between creation and bag receipt. Interrupted navigation actions with a recorded interruption traceback retain an unknown goal result.
+
+Review the intervals and fill the annotation template before scoring. Set `reviewer` to the reviewer's identifier and `data_kind` to `measured` for operator recordings or `synthetic` for scripted trials. Assign each episode one intent from `avoid`, `prefer`, `wait`, `recovery` and `uncertain`. Use `uncertain` when the recording leaves the intent unclear. For each held-out episode, list relevant earlier same-map development episode IDs in `relevant_development_ids`. In `validation_pairs`, map the reviewed development IDs to `admissible`, `contradicted` or `stale`. An empty list or object records zero matches or judgments. Inspect a bag independently with `ros2 bag info SESSION/bag` and use the template's start offset for replay in an unused ROS domain.
+
+```bash
+python3 scripts/operator_study.py score "$study/operator-manifest.json" "$study/operator-labels.json" "$study/operator-report.json"
+python3 scripts/operator_study.py score "$study/operator-manifest.json" "$study/operator-labels.json" "$study/operator-repeat.json"
+cmp "$study/operator-report.json" "$study/operator-repeat.json"
+```
+
+Inspect the confusion matrix, per-episode predictions, retrieval queries, validation denominators and overrides that yielded no episode. A denominator of zero means that category has no measured coverage. The separate controlled checks perturb geometry and age with a matched positive control. Each contradicted and expired check must produce zero bias. Raw bags and drafts belong in `results/local/`.
+
+### Steps 6 and 7
+
+Use the frozen study ledger and labeled evidence produced by the preceding steps.
+
+```bash
 python3 experiments/runners/ablation_runner.py --seeds {1001..1020} \
   --manifest results/study-manifest.csv
 python3 scripts/report_ablation.py --database "$STUDY_LEDGER" --minimum-trials 20 \
@@ -67,3 +96,6 @@ Starting revision `e25dff9`. The previous seed 244 blockage run reached the goal
 Step 4 implementation and deterministic simulation gate passed. The layer is disabled by default, accepts only validated advice for the configured map session, applies cost to free cells within 0.55 m of the recorded map position, and removes it when advice expires or validation abstains. Steps 5–7 await evidence or implementation. Some ROS processes still log errors on teardown after the measured trial, which remains a follow-up for running the larger study.
 
 - Step 4 passed with `source /opt/ros/jazzy/setup.bash && source install/setup.bash && ROS_DOMAIN_ID=65 python3 scripts/check_memory_route.py --output results/local/step4-d`. The baseline route used the upper corridor. The fixed-clock recorded intervention resolved to map position (0, 0.575) and changed 110 free cells. Valid advice selected the lower corridor. Contradicted geometry, an expired episode, and adviser disconnection each restored the baseline route and complete costmap snapshot. Occupied and unknown cell checks passed. `/cmd_vel` had one publisher, the command arbiter.
+
+- Step 5 capture and scoring passed an unattended end-to-end rehearsal in `results/local/step5-automated-1`. Seeds 506 and 507 each reached the goal and produced one linked episode in a separate bag. The held-out scripted stop was classified as avoid, giving one error in one example. Retrieval returned one irrelevant episode. The controlled matched, contradicted and expired cases yielded biases of 0.35, 0 and 0. Repeated scoring produced identical report bytes. The full suite passed all 72 tests.
+- The first operator recording, `results/local/operator-dev-501`, contains 15 episodes. All 15 resolve to complete override intervals, with zero unmatched override intervals. The navigation action was interrupted before returning a goal result. The local review packet is `observations.json` in the session directory. The measured Step 5 gate remains open pending a distinct held-out operator recording and reviewed labels.

@@ -11,13 +11,13 @@ MNEMOS is a ROS 2 research platform for a simulated warehouse autonomous mobile 
 | Mapping | A 32-second Gazebo lab run produced a 184 × 187 occupancy grid at 0.05 m per cell. The Nav2 map server loaded the exported map. |
 | Navigation | AMCL and Nav2 reached the one-metre baseline goal and a two-metre goal with a box at the route midpoint. Final Gazebo positions were within 0.19 m of both targets. |
 | Memory | Intervention recording, SQLite storage, retrieval, validation, and an optional bounded global costmap layer are implemented. Memory advice stays disabled by default and applies only to validated free-space regions in the matching map session. |
-| Evaluation | Mapping, navigation, collision observation, startup and deterministic costmap route checks have passed in simulation. The controlled comparison of navigation and memory configurations is pending. |
+| Evaluation | Mapping, navigation, collision observation, startup and deterministic costmap route checks have passed in simulation. The 320-trial warehouse comparison is underway. Clear and blocked preflights both reached the delivery goal with collision sensing active. |
 
 The [milestone record](MILESTONE_SUMMARY.md) lists the simulation conditions. The [completion plan](plan.md) gives the acceptance checks and their results.
 
 ## How it works
 
-1. **Map and navigate.** Gazebo simulates a differential-drive robot with lidar, an RGB-D camera, an IMU, and wheel odometry. RTAB-Map builds the occupancy grid. In navigation mode, AMCL localizes the robot against a saved grid and Nav2 plans and controls motion.
+1. **Map and navigate.** Gazebo simulates the differential-drive AMR with lidar, an RGB-D camera, an IMU, and wheel odometry. RTAB-Map builds the occupancy grid. In navigation mode, AMCL localizes the robot against a saved grid and Nav2 plans and controls motion.
 2. **Capture a correction.** The command arbiter gives an explicit human override priority and publishes the final velocity on `/cmd_vel`. The recorder compares the human and autonomous commands and stores an episode with its spatial context, candidate interpretation, confidence, and supporting observations.
 3. **Recall and validate.** The adviser retrieves episodes with similar context, checks them against current observations, and abstains when the evidence conflicts. Its explanation and bounded cost suggestion are available on `/mnemos/memory_advice` and `/mnemos/memory_cost_bias`.
 

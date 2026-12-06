@@ -8,14 +8,17 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 SCENARIOS = ('familiar_clear', 'temporary_blockage', 'cleared_passage', 'novel_obstacle')
-TRAFFIC_SCENARIOS = ('moving_traffic', 'aisle_reopening')
+TRAFFIC_SCENARIOS = ('moving_traffic', 'aisle_reopening', 'repeated_traffic')
 
 
-def create_world(scenario: str, goal_x: float, goal_y: float, destination: Path, environment: str = 'warehouse') -> Path:
+def create_world(scenario: str, goal_x: float, goal_y: float, destination: Path,
+                 environment: str = 'warehouse', cart_height: float = 0.56) -> Path:
     if scenario not in (*SCENARIOS, *TRAFFIC_SCENARIOS):
         raise ValueError(f'unknown scenario: {scenario}')
     if environment not in ('lab', 'warehouse'):
         raise ValueError(f'unknown environment: {environment}')
+    if not 0.15 <= cart_height <= 0.8:
+        raise ValueError('cart height must be between 0.15 and 0.8 m')
     assets = ROOT / 'src/mnemos_simulation/worlds'
     source = assets / f'{environment}.sdf'
     tree = ET.parse(source)
@@ -27,7 +30,7 @@ def create_world(scenario: str, goal_x: float, goal_y: float, destination: Path,
     else:
         world.remove(original)
 
-    if scenario in ('temporary_blockage', 'novel_obstacle', 'moving_traffic', 'aisle_reopening'):
+    if scenario in ('temporary_blockage', 'novel_obstacle'):
         x, y = goal_x * 0.5, goal_y * 0.5
         if scenario == 'novel_obstacle':
             # Place the novel box nearby, offset from the route midpoint.
@@ -67,6 +70,10 @@ def create_world(scenario: str, goal_x: float, goal_y: float, destination: Path,
         </model>""")
         if scenario == 'aisle_reopening':
             obstacle.find('pose').text = '1.6 0 0 0 0 0'
+        for geometry in obstacle.findall('link/collision/geometry/box/size') + obstacle.findall('link/visual/geometry/box/size'):
+            geometry.text = f'0.48 0.38 {cart_height:.3f}'
+        for body_pose in obstacle.findall('link/collision/pose') + obstacle.findall('link/visual/pose'):
+            body_pose.text = f'0 0 {cart_height / 2:.3f} 0 0 0'
         world.append(obstacle)
 
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -81,11 +88,13 @@ def main() -> int:
     parser.add_argument('--goal-x', type=float, required=True)
     parser.add_argument('--goal-y', type=float, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--cart-height', type=float, default=0.56)
     args = parser.parse_args()
     xmax, ymax = (3, 3) if args.environment == 'lab' else (6.5, 4.5)
     if not (abs(args.goal_x) < xmax and abs(args.goal_y) < ymax):
         parser.error('goal coordinates are outside the selected environment')
-    path = create_world(args.scenario, args.goal_x, args.goal_y, args.output, args.environment)
+    path = create_world(args.scenario, args.goal_x, args.goal_y, args.output,
+                        args.environment, args.cart_height)
     print(path)
     return 0
 

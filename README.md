@@ -125,7 +125,7 @@ Inspect `baseline.json`, `valid.json`, `contradicted.json`, `expired.json`, and 
 
 ### Test changing warehouse traffic
 
-Run the additional [traffic scenarios](docs/WAREHOUSE_TRAFFIC.md) to see a cart cross the aisle or clear a temporary blockage while Nav2 is driving. Each run records cart positions on simulation time alongside the navigation outcome and contact observations.
+Run the additional [traffic scenarios and paired study](docs/WAREHOUSE_TRAFFIC.md) to test repeated cart crossings, crossing speed and timing, aisle reopening, and a low-visibility cart. Each run records cart positions, yield decisions, clearance samples, navigation outcomes, and contact observations.
 
 ### Record an operator correction
 

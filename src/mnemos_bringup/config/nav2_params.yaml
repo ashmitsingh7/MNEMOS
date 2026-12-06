@@ -104,7 +104,22 @@ collision_monitor:
     source_timeout: 1.0
     base_shift_correction: True
     stop_pub_timeout: 2.0
-    polygons: ["FootprintApproach"]
+    polygons: ["NearStop", "NearSlow", "FootprintApproach"]
+    NearStop:
+      type: "circle"
+      radius: 0.55
+      action_type: "stop"
+      min_points: 3
+      visualize: False
+      enabled: True
+    NearSlow:
+      type: "circle"
+      radius: 0.9
+      action_type: "slowdown"
+      slowdown_ratio: 0.5
+      min_points: 3
+      visualize: False
+      enabled: True
     FootprintApproach:
       type: "polygon"
       action_type: "approach"

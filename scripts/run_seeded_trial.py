@@ -65,6 +65,13 @@ def main() -> int:
                         help='Optional JSON metric annotations; omit until labeled evidence exists.')
     parser.add_argument('--prior-episodes-db', type=Path,
                         help='Optional captured episode DB copied into this isolated C/D trial.')
+    parser.add_argument('--traffic-speed', type=float, default=0.6)
+    parser.add_argument('--traffic-crossing-delay', type=float, default=1.5)
+    parser.add_argument('--traffic-crossings', type=int, default=3)
+    parser.add_argument('--traffic-block-seconds', type=float, default=7.0)
+    parser.add_argument('--traffic-yield-distance', type=float, default=0.9)
+    parser.add_argument('--traffic-cart-height', type=float, default=0.56,
+                        help='Cart collision height; below the 0.25 m lidar plane models poor visibility.')
     args = parser.parse_args()
     if not args.map.is_file() or not args.goal.is_file():
         parser.error('--map and --goal must be existing files')
@@ -78,6 +85,14 @@ def main() -> int:
         parser.error('--prior-episodes-db is only valid for C/D memory configurations')
     if args.initial_pose and any(not math.isfinite(value) for value in args.initial_pose):
         parser.error('--initial-pose values must be finite')
+    if (any(not math.isfinite(value) for value in (
+            args.traffic_speed, args.traffic_crossing_delay, args.traffic_block_seconds,
+            args.traffic_yield_distance, args.traffic_cart_height))
+            or not 0 < args.traffic_speed <= 1 or args.traffic_crossing_delay < 0
+            or args.traffic_crossings < 1 or args.traffic_block_seconds < 0
+            or args.traffic_yield_distance < 0.7
+            or not 0.15 <= args.traffic_cart_height <= 0.8):
+        parser.error('invalid traffic parameters')
     goal_record = json.loads(args.goal.read_text(encoding='utf-8'))
     if not isinstance(goal_record, dict) or not all(key in goal_record for key in ('x', 'y')):
         parser.error('goal must be a JSON object with x and y coordinates')
@@ -102,6 +117,7 @@ def main() -> int:
         '--scenario', args.scenario, '--goal-x', str(goal_x), '--goal-y', str(goal_y),
         '--output', str(scenario_world), '--environment', args.environment or (
             'lab' if args.map.resolve() == ROOT / 'experiments/fixtures/startup/lab.yaml' else 'warehouse'),
+        '--cart-height', str(args.traffic_cart_height),
     ]
     subprocess.run(prepare_command, check=True)
     launch_args = [
@@ -136,13 +152,18 @@ def main() -> int:
             else:
                 raise TimeoutError(f'arbiter did not take sole /cmd_vel ownership; see {log_path}')
 
-            if args.scenario in ('moving_traffic', 'aisle_reopening'):
+            if args.scenario in TRAFFIC_SCENARIOS:
                 traffic_log = log_dir / f'traffic_{args.scenario}_seed{args.seed}.log'
                 traffic_trace = log_dir / f'traffic_{args.scenario}_seed{args.seed}.jsonl'
                 with traffic_log.open('w') as output:
                     traffic = subprocess.Popen([
                         sys.executable, str(ROOT / 'scripts/drive_warehouse_traffic.py'),
                         '--scenario', args.scenario, '--output', str(traffic_trace.resolve()),
+                        '--speed', str(args.traffic_speed),
+                        '--crossing-delay', str(args.traffic_crossing_delay),
+                        '--crossings', str(args.traffic_crossings),
+                        '--block-seconds', str(args.traffic_block_seconds),
+                        '--yield-distance', str(args.traffic_yield_distance),
                     ], stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
             command = [
                 sys.executable, str(ROOT / 'scripts/run_nav2_goals.py'),

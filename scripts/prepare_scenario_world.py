@@ -8,10 +8,11 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 SCENARIOS = ('familiar_clear', 'temporary_blockage', 'cleared_passage', 'novel_obstacle')
+TRAFFIC_SCENARIOS = ('moving_traffic', 'aisle_reopening')
 
 
 def create_world(scenario: str, goal_x: float, goal_y: float, destination: Path, environment: str = 'warehouse') -> Path:
-    if scenario not in SCENARIOS:
+    if scenario not in (*SCENARIOS, *TRAFFIC_SCENARIOS):
         raise ValueError(f'unknown scenario: {scenario}')
     if environment not in ('lab', 'warehouse'):
         raise ValueError(f'unknown environment: {environment}')
@@ -26,7 +27,7 @@ def create_world(scenario: str, goal_x: float, goal_y: float, destination: Path,
     else:
         world.remove(original)
 
-    if scenario in ('temporary_blockage', 'novel_obstacle'):
+    if scenario in ('temporary_blockage', 'novel_obstacle', 'moving_traffic', 'aisle_reopening'):
         x, y = goal_x * 0.5, goal_y * 0.5
         if scenario == 'novel_obstacle':
             # Place the novel box nearby, offset from the route midpoint.
@@ -41,6 +42,33 @@ def create_world(scenario: str, goal_x: float, goal_y: float, destination: Path,
         pose.text = f'{x:.4f} {y:.4f} 0.25 0 0 0'
         world.append(obstacle)
 
+    if scenario in TRAFFIC_SCENARIOS:
+        if environment != 'warehouse':
+            raise ValueError('dynamic traffic scenarios require the warehouse')
+        obstacle = ET.fromstring("""
+        <model name="traffic_cart">
+          <static>true</static>
+          <pose>1.6 -0.9 0 0 0 0</pose>
+          <link name="body">
+            <collision name="body">
+              <pose>0 0 0.28 0 0 0</pose>
+              <geometry><box><size>0.48 0.38 0.56</size></box></geometry>
+            </collision>
+            <visual name="chassis">
+              <pose>0 0 0.28 0 0 0</pose>
+              <geometry><box><size>0.48 0.38 0.56</size></box></geometry>
+              <material><diffuse>0.9 0.27 0.09 1</diffuse></material>
+            </visual>
+            <sensor name="contact" type="contact">
+              <always_on>true</always_on><update_rate>50</update_rate>
+              <contact><collision>body</collision><topic>/mnemos/contact</topic></contact>
+            </sensor>
+          </link>
+        </model>""")
+        if scenario == 'aisle_reopening':
+            obstacle.find('pose').text = '1.6 0 0 0 0 0'
+        world.append(obstacle)
+
     destination.parent.mkdir(parents=True, exist_ok=True)
     tree.write(destination, encoding='utf-8', xml_declaration=True)
     return destination
@@ -49,7 +77,7 @@ def create_world(scenario: str, goal_x: float, goal_y: float, destination: Path,
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--environment', choices=('lab', 'warehouse'), default='warehouse')
-    parser.add_argument('--scenario', choices=SCENARIOS, required=True)
+    parser.add_argument('--scenario', choices=(*SCENARIOS, *TRAFFIC_SCENARIOS), required=True)
     parser.add_argument('--goal-x', type=float, required=True)
     parser.add_argument('--goal-y', type=float, required=True)
     parser.add_argument('--output', type=Path, required=True)

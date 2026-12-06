@@ -123,6 +123,10 @@ python3 scripts/check_memory_route.py --output results/local/route-check
 
 Inspect `baseline.json`, `valid.json`, `contradicted.json`, `expired.json`, and `disconnected.json` in the output directory. Each contains the cost grid and the Nav2 path. The check also verifies that the command arbiter is the sole publisher of the final velocity command.
 
+### Test changing warehouse traffic
+
+Run the additional [traffic scenarios](docs/WAREHOUSE_TRAFFIC.md) to see a cart cross the aisle or clear a temporary blockage while Nav2 is driving. Each run records cart positions on simulation time alongside the navigation outcome and contact observations.
+
 ### Record an operator correction
 
 ```bash

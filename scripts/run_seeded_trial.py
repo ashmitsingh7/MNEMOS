@@ -16,6 +16,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'experiments/runners'))
 from ablation_runner import LAUNCH_PROFILES, SCENARIOS
+from prepare_scenario_world import TRAFFIC_SCENARIOS
 
 
 def terminate_group(process: subprocess.Popen) -> None:
@@ -47,7 +48,7 @@ def terminate_group(process: subprocess.Popen) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--configuration', choices=tuple(LAUNCH_PROFILES), required=True)
-    parser.add_argument('--scenario', choices=SCENARIOS, required=True)
+    parser.add_argument('--scenario', choices=(*SCENARIOS, *TRAFFIC_SCENARIOS), required=True)
     parser.add_argument('--seed', type=int, required=True)
     parser.add_argument('--environment', choices=('lab', 'warehouse'),
                         help='Defaults to lab for the archived lab fixture and warehouse otherwise.')
@@ -116,6 +117,7 @@ def main() -> int:
     if args.bag_reference:
         launch_args.append(f'bag_reference:={args.bag_reference}')
     launch: subprocess.Popen | None = None
+    traffic: subprocess.Popen | None = None
     # Preserve previous attempts, including when a seed is repeated on a new map.
     with log_path.open('a') as log:
         print(f'\nTrial start: map={args.map.resolve()} goal={goal_record}', file=log, flush=True)
@@ -134,6 +136,14 @@ def main() -> int:
             else:
                 raise TimeoutError(f'arbiter did not take sole /cmd_vel ownership; see {log_path}')
 
+            if args.scenario in ('moving_traffic', 'aisle_reopening'):
+                traffic_log = log_dir / f'traffic_{args.scenario}_seed{args.seed}.log'
+                traffic_trace = log_dir / f'traffic_{args.scenario}_seed{args.seed}.jsonl'
+                with traffic_log.open('w') as output:
+                    traffic = subprocess.Popen([
+                        sys.executable, str(ROOT / 'scripts/drive_warehouse_traffic.py'),
+                        '--scenario', args.scenario, '--output', str(traffic_trace.resolve()),
+                    ], stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
             command = [
                 sys.executable, str(ROOT / 'scripts/run_nav2_goals.py'),
                 '--goal', str(args.goal.resolve()), '--database', str(args.database.resolve()),
@@ -147,6 +157,11 @@ def main() -> int:
             if args.memory_metrics:
                 command += ['--memory-metrics', str(args.memory_metrics.resolve())]
             result = subprocess.run(command, timeout=args.goal_timeout + 95)
+            if traffic is not None:
+                if traffic.poll() is not None:
+                    raise RuntimeError(f'traffic controller exited early; see {traffic_log}')
+                if not traffic_trace.exists() or traffic_trace.stat().st_size == 0:
+                    raise RuntimeError(f'traffic never started; see {traffic_log}')
             # Keep an independent world-frame pose alongside the Nav2/odometry result.
             try:
                 print('Gazebo model pose after trial:', file=log, flush=True)
@@ -157,6 +172,8 @@ def main() -> int:
             print(f'Trial process returned {result.returncode}; runtime log: {log_path}')
             return result.returncode
         finally:
+            if traffic is not None:
+                terminate_group(traffic)
             if launch is not None:
                 terminate_group(launch)
 

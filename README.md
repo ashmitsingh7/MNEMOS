@@ -127,6 +127,8 @@ Inspect `baseline.json`, `valid.json`, `contradicted.json`, `expired.json`, and 
 
 Run the additional [traffic scenarios and paired study](docs/WAREHOUSE_TRAFFIC.md) to test repeated cart crossings, crossing speed and timing, aisle reopening, and a low-visibility cart. Each run records cart positions, yield decisions, clearance samples, navigation outcomes, and contact observations.
 
+The frozen two-seed traffic matrix reached **24 of 24 goals with zero recorded contacts**. Dense, fast, and low-cart profiles completed at least two crossings in all paired runs; the nominal profile completed one before each goal and is flagged for incomplete crossing coverage. The [report and per-trial evidence](results/traffic-study/report.json) retain those distinctions.
+
 ### Record an operator correction
 
 ```bash

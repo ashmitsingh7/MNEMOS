@@ -1,0 +1,79 @@
+{
+  "configurations": [
+    "A_baseline",
+    "D_validated_memory"
+  ],
+  "goal_sha256": "70f918dac361bf3d8c7dfaa16a0a16ff417d843595a7e2f62ee5b7844c2e2c2b",
+  "map_sha256": "2e07c871189e196ccc2ddb68184b214b8e2499d65a4d131a1411fb2fe3dae6c8",
+  "prior": "/home/singh/mnemos-robotics/results/local/warehouse-step6/inputs/prior.sqlite3",
+  "prior_sha256": "cb643d740dfb77f8c8801b081466b023c6146ba31726e3484a19cb370c0847cc",
+  "profiles": {
+    "reopening_long": {
+      "block": 10,
+      "crossings": 3,
+      "delay": 1.5,
+      "height": 0.56,
+      "scenario": "aisle_reopening",
+      "speed": 0.6
+    },
+    "reopening_short": {
+      "block": 4,
+      "crossings": 3,
+      "delay": 1.5,
+      "height": 0.56,
+      "scenario": "aisle_reopening",
+      "speed": 0.6
+    },
+    "repeated_dense": {
+      "block": 7,
+      "crossings": 5,
+      "delay": 0.4,
+      "height": 0.56,
+      "scenario": "repeated_traffic",
+      "speed": 0.45
+    },
+    "repeated_fast": {
+      "block": 7,
+      "crossings": 3,
+      "delay": 0.8,
+      "height": 0.56,
+      "scenario": "repeated_traffic",
+      "speed": 0.7
+    },
+    "repeated_low_cart": {
+      "block": 7,
+      "crossings": 3,
+      "delay": 1.5,
+      "height": 0.18,
+      "scenario": "repeated_traffic",
+      "speed": 0.35
+    },
+    "repeated_nominal": {
+      "block": 7,
+      "crossings": 3,
+      "delay": 1.5,
+      "height": 0.56,
+      "scenario": "repeated_traffic",
+      "speed": 0.35
+    }
+  },
+  "revision": "17e91ba4d5c1dbae3e18c7125558c860d001ee1c",
+  "safety": {
+    "max_contacts": 0,
+    "min_center_distance_m": 0.7,
+    "repeated_sign_changes": 2
+  },
+  "seeds": [
+    4202,
+    4203
+  ],
+  "source_sha256": {
+    "scripts/drive_warehouse_traffic.py": "24db8a3a0ea7d96391d685a768a9949e6e8f87ec44401b590e9c46a9b5088bd3",
+    "scripts/prepare_scenario_world.py": "49f305be3f5bc3acc64cbd2da87971e304d088c7b71be57bfbc6000ec93f5e74",
+    "scripts/run_seeded_trial.py": "0654fdc02f13a12d396a48ffe98796306a8102596ef9bd6ddcd11d84955ae43f",
+    "scripts/traffic_study.py": "2115735eab193796c87a8da6a3d17ab071bfc754cae5e2387b4c8ac2bcd3092f",
+    "src/mnemos_bringup/config/nav2_params.yaml": "eac2656f660ef76189bc63f82e90a1ebf4c9072d84acef67cf20b2b9ddde35a8",
+    "src/mnemos_simulation/maps/warehouse.pgm": "dc56b6b80948b1232335490f18e0d5a83687eaf34d9a49c45c75a016d5d47890",
+    "src/mnemos_simulation/worlds/warehouse.sdf": "3aeb1bd49fc115b1976df3bc5e5fee49cd6cb27ca76ffffeabd072b90e90b119"
+  }
+}

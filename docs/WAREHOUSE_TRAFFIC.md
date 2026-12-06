@@ -55,3 +55,20 @@ python3 scripts/traffic_study.py report results/local/traffic-study > results/lo
 ```
 
 The study keeps one ledger and traffic trace per attempt. `report.json` lists every outcome and paired duration difference. `safety_pass` requires observed contact sensing, zero contact events, and at least 0.70 m sampled center distance; a separate 0.80 m threshold counts near-miss episodes. The trace also records Nav2 collision-monitor action and odometry speed, so the report can count stop events and measure distance from a stop command to observed zero speed. A null stop distance means that no complete stop was observed. `repeated_coverage_complete` requires at least two observed direction changes before the trial ends. A failed trial stays in the report. These are simulation checks, not certified safety distances. Trials run sequentially with separate ROS and Gazebo partitions and frozen input hashes.
+
+## Frozen two-seed result
+
+The first paired matrix used seeds 4202 and 4203 on revision `17e91ba`. The [published protocol](../results/traffic-study/protocol.json), [report](../results/traffic-study/report.json), individual SQLite ledgers, cart traces, and [prior database](../results/traffic-study/inputs/prior.sqlite3) are in `results/traffic-study/`. Re-running `python3 scripts/traffic_study.py report results/traffic-study` reproduces the report data.
+
+| Profile | Goals reached | Contacts | Minimum sampled center distance | Runs with at least two full crossings |
+| --- | ---: | ---: | ---: | ---: |
+| Reopening, 10 s | 4 / 4 | 0 | 0.813 m | n/a |
+| Reopening, 4 s | 4 / 4 | 0 | 0.860 m | n/a |
+| Dense crossing | 4 / 4 | 0 | 0.908 m | 4 / 4 |
+| Fast crossing | 4 / 4 | 0 | 0.901 m | 4 / 4 |
+| Low cart | 4 / 4 | 0 | 0.929 m | 4 / 4 |
+| Nominal crossing | 4 / 4 | 0 | 0.891 m | 0 / 4 |
+
+All 24 trials observed contact sensing and reached the goal. The minimum across the matrix was 0.813 m; there were no sampled center distances below the 0.80 m near-miss threshold. Five collision-monitor stop events occurred in the reopening profiles, with observed stopping travel of 0–0.005 m. The nominal cart completed one full crossing before each goal and yielded instead of finishing the next one. That is a coverage gap against its three-crossing schedule, not a collision. The low cart's zero-contact result depends on the cart's odometry-based right-of-way logic; its body is below the lidar plane.
+
+Development runs retained locally also include the original uncontrolled crossing with 13 contacts, a low-cart baseline with 9 contacts, and a fast validated-memory run that aborted with zero contacts. They motivated the retreat rule and collision-monitor zones. The frozen matrix does not establish safety for uncooperative carts or people, and two seeds are too few for a reliability estimate.

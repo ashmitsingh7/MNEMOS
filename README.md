@@ -4,6 +4,8 @@
 
 MNEMOS is a ROS 2 research platform for a simulated warehouse autonomous mobile robot (AMR) that learns from operator corrections. The differential-drive carrier has a 0.54 × 0.42 m chassis and a flat load deck. It navigates picking aisles between pallet racks and a receiving dock. Consider an operator steering around a box in a familiar passage. The robot records the intervention alongside its pose and lidar scan. When it returns, it can retrieve the episode and check whether the box is still there before recommending that the passage be avoided again.
 
+Watch the carrier clear a blocked aisle, turn toward receiving, and reach its third waypoint in the north aisle. The narrated replay pairs four Gazebo camera feeds with the recorded Nav2 plan, localization trace, and memory decisions. [Watch the warehouse delivery (MP4, 2 min 45 s)](docs/media/warehouse-delivery.mp4?raw=true)
+
 ## Project status
 
 | Capability | Evidence |

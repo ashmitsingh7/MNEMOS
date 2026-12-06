@@ -1,0 +1,46 @@
+{
+  "changed_frozen_files": [],
+  "revision": "7450120187b1441aa4caf7c30b76605644addeb3",
+  "step6_pass": true,
+  "summary": {
+    "attempts": 322,
+    "collision_observed": 320,
+    "collision_observed_pairs": {
+      "cleared_passage": {
+        "B_interpretation": 20,
+        "C_episodic_memory": 20,
+        "D_validated_memory": 20
+      },
+      "familiar_clear": {
+        "B_interpretation": 20,
+        "C_episodic_memory": 20,
+        "D_validated_memory": 20
+      },
+      "novel_obstacle": {
+        "B_interpretation": 20,
+        "C_episodic_memory": 20,
+        "D_validated_memory": 20
+      },
+      "temporary_blockage": {
+        "B_interpretation": 20,
+        "C_episodic_memory": 20,
+        "D_validated_memory": 20
+      }
+    },
+    "complete": true,
+    "measured": 320,
+    "measured_by_configuration": {
+      "A_baseline": 80,
+      "B_interpretation": 80,
+      "C_episodic_memory": 80,
+      "D_validated_memory": 80
+    },
+    "navigation_successes": 319,
+    "observed_collision_events": 0,
+    "planned": 320,
+    "remaining": 0,
+    "retries": 2
+  },
+  "unmatched_records": [],
+  "verified_trial_records": 320
+}

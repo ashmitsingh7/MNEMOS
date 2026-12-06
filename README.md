@@ -11,7 +11,7 @@ MNEMOS is a ROS 2 research platform for a simulated warehouse autonomous mobile 
 | Mapping | A 32-second Gazebo lab run produced a 184 × 187 occupancy grid at 0.05 m per cell. The Nav2 map server loaded the exported map. |
 | Navigation | AMCL and Nav2 reached the one-metre baseline goal and a two-metre goal with a box at the route midpoint. Final Gazebo positions were within 0.19 m of both targets. |
 | Memory | Intervention recording, SQLite storage, retrieval, validation, and an optional bounded global costmap layer are implemented. Memory advice stays disabled by default and applies only to validated free-space regions in the matching map session. |
-| Evaluation | Mapping, navigation, collision observation, startup and deterministic costmap route checks have passed in simulation. The 320-trial warehouse comparison is underway. Clear and blocked preflights both reached the delivery goal with collision sensing active. |
+| Evaluation | Mapping, navigation, collision observation, startup and deterministic costmap route checks have passed in simulation. The warehouse AMR reached 319 of 320 simulated delivery goals. Collision sensing was active in all 320 trials and recorded zero events. The study used a scripted warehouse avoidance episode. [Trial outcomes](results/warehouse-step6/outcomes.csv) · [Final audit](results/warehouse-step6/audit.json) |
 
 The [milestone record](MILESTONE_SUMMARY.md) lists the simulation conditions. The [completion plan](plan.md) gives the acceptance checks and their results.
 

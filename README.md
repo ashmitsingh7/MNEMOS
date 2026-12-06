@@ -2,79 +2,163 @@
 
 **Memory-Driven Navigation through Experience and Spatial Reasoning**
 
-MNEMOS is a ROS 2 research platform for a simulated warehouse autonomous mobile robot (AMR) that learns from operator corrections. The differential-drive carrier has a 0.54 × 0.42 m chassis and a flat load deck. It navigates picking aisles between pallet racks and a receiving dock. Consider an operator steering around a box in a familiar passage. The robot records the intervention alongside its pose and lidar scan. When it returns, it can retrieve the episode and check whether the box is still there before recommending that the passage be avoided again.
+MNEMOS is a ROS 2 research platform for a simulated warehouse autonomous mobile robot (AMR). **When a person steers around an obstacle, what should the robot remember the next time it visits that aisle?** MNEMOS records the correction, checks it against the next lidar observation, and can use a validated memory to change the route Nav2 plans.
 
-Watch the carrier clear a blocked aisle, turn toward receiving, and reach its third waypoint in the north aisle. The narrated replay pairs four Gazebo camera feeds with the recorded Nav2 plan, localization trace, and memory decisions. [Watch the warehouse delivery (MP4, 2 min 45 s)](docs/media/warehouse-delivery.mp4?raw=true)
+[Watch the warehouse delivery](#warehouse-delivery) · [See memory change a route](#how-memory-changes-a-route) · [Run it locally](#quickstart) · [Inspect the 320-trial study](#warehouse-study)
 
-## Project status
+## Warehouse delivery
 
-| Capability | Evidence |
+[![Animated excerpt from the recorded mission. An overhead camera shows the yellow AMR turning around a box while a synchronized onboard camera shows the view from its nose.](docs/media/warehouse-preview.gif)](docs/media/warehouse-delivery.mp4?raw=true)
+
+**[Play or download the narrated walkthrough · 2 min 45 s · MP4](docs/media/warehouse-delivery.mp4?raw=true)**
+
+Follow one continuous Gazebo mission, recorded with three warehouse cameras and the onboard RGB camera. The replay synchronizes the footage with the global plan, estimated robot position, wheel odometry, and the memory adviser's actual decisions. The amber trail follows the robot's estimated position. The teal line shows where Nav2 plans to go.
+
+| Chapter time | What to look for |
 | --- | --- |
-| Mapping | A 32-second Gazebo lab run produced a 184 × 187 occupancy grid at 0.05 m per cell. The Nav2 map server loaded the exported map. |
-| Navigation | AMCL and Nav2 reached the one-metre baseline goal and a two-metre goal with a box at the route midpoint. Final Gazebo positions were within 0.19 m of both targets. |
-| Memory | Intervention recording, SQLite storage, retrieval, validation, and an optional bounded global costmap layer are implemented. Memory advice stays disabled by default and applies only to validated free-space regions in the matching map session. |
-| Evaluation | Mapping, navigation, collision observation, startup and deterministic costmap route checks have passed in simulation. The warehouse AMR reached 319 of 320 simulated delivery goals. Collision sensing was active in all 320 trials and recorded zero events. The study used a scripted warehouse avoidance episode. [Trial outcomes](results/warehouse-step6/outcomes.csv) · [Final audit](results/warehouse-step6/audit.json) |
+| 0:14 · Mission plan | Three goals on the warehouse map, starting at the aisle entrance. |
+| 0:44 · Memory inspection | A previously recorded avoidance episode changes from *valid* to *tentative* as the robot moves. |
+| 1:01 · Passing the obstruction | The AMR bends south of the box and returns to the first delivery waypoint. |
+| 1:28 · Receiving | The robot rounds the end of a pallet rack and turns north toward the dock. |
+| 1:57 · North aisle | The carrier turns west for the longest leg. |
+| 2:26 · Debrief | All three goal outcomes, per-leg distances, and final position error. |
 
-The [milestone record](MILESTONE_SUMMARY.md) lists the simulation conditions. The [completion plan](plan.md) gives the acceptance checks and their results.
+The AMR reached **3 of 3 goals**, traveled **11.72 m** by wheel odometry, and finished **0.19 m** from the final requested position in Gazebo's world frame. Contact sensing was active on all three legs. The run recorded zero collision events and zero human overrides. It used a scripted warehouse memory and seed `1118`. The study below used its own frozen set of single-goal trials.
 
-## How it works
+## How memory changes a route
 
-1. **Map and navigate.** Gazebo simulates the differential-drive AMR with lidar, an RGB-D camera, an IMU, and wheel odometry. RTAB-Map builds the occupancy grid. In navigation mode, AMCL localizes the robot against a saved grid and Nav2 plans and controls motion.
-2. **Capture a correction.** The command arbiter gives an explicit human override priority and publishes the final velocity on `/cmd_vel`. The recorder compares the human and autonomous commands and stores an episode with its spatial context, candidate interpretation, confidence, and supporting observations.
-3. **Recall and validate.** The adviser retrieves episodes with similar context, checks them against current observations, and abstains when the evidence conflicts. Its explanation and bounded cost suggestion are available on `/mnemos/memory_advice` and `/mnemos/memory_cost_bias`.
+[![Two recorded Nav2 costmaps with the same start and goal. The baseline path passes above the wall. A validated avoid episode raises traversal cost in the upper corridor, and the new path goes below the wall.](docs/media/memory-route-preview.jpg)](docs/media/memory-route-comparison.mp4?raw=true)
 
-## Build the workspace
+**[Watch the five-state planner replay · 21 s · MP4](docs/media/memory-route-comparison.mp4?raw=true)**
 
-The reference environment uses Ubuntu 24.04, ROS 2 Jazzy, and Gazebo Harmonic. Start with Jazzy, `colcon`, and an initialized `rosdep` installation. The package manifests declare the ROS–Gazebo bridge, RTAB-Map launch, Nav2 bringup, and other workspace dependencies.
+This controlled test makes the effect of one correction visible. NavFn receives the same start, goal, and 88 × 42-cell map in five conditions. The video traces the **recorded global plans**. Amber cells mark changes from the baseline costmap.
+
+| Condition | Effect on the costmap and plan |
+| --- | --- |
+| Baseline | The planner selects the shorter upper corridor. |
+| Valid avoid episode | The memory layer raises traversal cost in 110 free cells near the correction. The planner selects the lower corridor. |
+| Contradicted geometry | The current scan conflicts with the memory. The original grid and upper route return. |
+| Expired episode | The age check withdraws the advice. The grid and route match baseline. |
+| Disconnected adviser | The last cost patch expires when updates stop. The grid and route match baseline. |
+
+To switch between snapshots yourself, serve the interactive explorer from the repository root, then open **http://localhost:8765**.
+
+```bash
+python3 -m http.server 8765 --bind 127.0.0.1 --directory docs/architecture
+```
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Sensors["Lidar and wheel odometry"] --> Localize["AMCL localization"]
+    Localize --> Nav["Nav2 planner and controller"]
+    Nav --> Arbiter["Command arbiter"]
+    Human["Operator override"] --> Arbiter
+    Arbiter --> Wheels["AMR drive"]
+    Human --> Recorder["Intervention recorder"]
+    Nav --> Recorder
+    Sensors --> Recorder
+    Recorder --> Store[("SQLite episodes")]
+    Store --> Adviser["Recall and validation"]
+    Sensors --> Adviser
+    Adviser --> Layer["Nav2 memory costmap layer"]
+    Layer --> Nav
+```
+
+1. **Localize and navigate.** The 0.54 × 0.42 m differential-drive carrier operates in a 14 × 10 m warehouse. Its packaged 5 cm occupancy grid contains walls, racks, and the receiving dock. AMCL localizes against this grid. Live lidar detects movable freight. A separate mapping workflow uses RTAB-Map to build a new grid.
+2. **Capture a correction.** During an explicit override, the recorder compares human and autonomous velocity commands. A sustained disagreement can produce an episode containing pose, scan signature, map session, command deltas, interpretation, and confidence. Available interpretations are *avoid*, *prefer*, *wait*, *recovery*, and *uncertain*.
+3. **Recall and validate.** The adviser searches recent episodes from the same map session and compares geometry, semantic context, and age with the current observation. It publishes the decision and explanation on `/mnemos/memory_advice`. Missing or stale live inputs cause it to abstain.
+4. **Apply the decision.** The enabled costmap layer accepts valid, positive, unexpired advice in the matching frame and session. It can raise the cost of free cells within 0.55 m of the recorded location. Occupied, inflated, and unknown cells retain their original costs. The command arbiter selects between autonomy and an explicit override and owns the final `/cmd_vel` topic.
+
+[Architecture notes](docs/COGNITIVE_ARCHITECTURE.md) · [Intervention recorder](src/mnemos_intervention/mnemos_intervention/recorder.py) · [Memory adviser](src/mnemos_reasoning/mnemos_reasoning/memory_advisor.py) · [Costmap plugin](src/mnemos_costmap/src/memory_layer.cpp)
+
+## Quickstart
+
+### Build and test
+
+The tested environment is **Ubuntu 24.04, ROS 2 Jazzy, and Gazebo Harmonic**. Start with Jazzy, `colcon`, and an initialized `rosdep` installation. The workspace includes Python ROS packages and a C++ Nav2 plugin.
 
 ```bash
 git clone https://github.com/ashmitsingh7/MNEMOS.git
 cd MNEMOS
 source /opt/ros/jazzy/setup.bash
+
 rosdep update
-rosdep install --from-paths src --ignore-src --rosdistro jazzy -y
-colcon build --symlink-install
+rosdep install --from-paths src --ignore-src --rosdistro jazzy --skip-keys ament_python -y
+colcon build --symlink-install --parallel-workers 2
 source install/setup.bash
+
 python3 -m unittest discover -s tests -v
 ```
 
-Run the commands below from the repository root with both setup files sourced.
+A verified clean-checkout build finished **10 packages** and passed **75 tests**. The dependency command skips the `ament_python` build-type key, which rosdep could not resolve on the reference host. Run the following examples from the repository root with both setup files sourced.
 
-## Run a simulation trial
+### Drive through a blocked aisle
 
-The default Gazebo world is a 14 × 10 m warehouse. The packaged 5 cm occupancy grid includes walls, pallet racks and the receiving dock. Movable freight appears in the live lidar scan. To watch a delivery through a blocked aisle, run the following from the sourced workspace. Add `--headless` for an unattended trial.
+This example starts Gazebo, loads the warehouse map, initializes AMCL at the aisle entrance, and sends a goal at **(3.2, 0.1) m**. A movable box sits halfway to the goal. Each invocation uses a fresh output directory so you can repeat the seed and keep both attempts.
 
 ```bash
-python3 scripts/run_seeded_trial.py \
-  --configuration A_baseline --scenario temporary_blockage --seed 906 \
-  --environment warehouse --map src/mnemos_simulation/maps/warehouse.yaml \
-  --goal experiments/fixtures/warehouse/goal.json --initial-pose 0 0 0
+repo="$PWD"
+mkdir -p results/local
+trial_dir=$(mktemp -d "$repo/results/local/delivery-XXXXXX")
+(
+  cd "$trial_dir" || exit 1
+  python3 "$repo/scripts/run_seeded_trial.py" \
+    --environment warehouse --configuration A_baseline \
+    --scenario temporary_blockage --seed 906 \
+    --map "$repo/src/mnemos_simulation/maps/warehouse.yaml" \
+    --goal "$repo/experiments/fixtures/warehouse/goal.json" \
+    --initial-pose 0 0 0
+)
 ```
 
-The runner starts AMCL at the aisle entrance and submits a delivery goal at (3.2, 0.1) m. Inspect the ledger's `success`, `collision_observed` and `collision_events` fields for the outcome. Step 6 freezes a separate randomized manifest, immutable inputs and a common warehouse memory for C and D. The [study workflow](plan.md#steps-6-and-7) includes the unattended runner and progress command.
+The default opens Gazebo. Add `--headless` to the runner command for unattended execution. Read the printed `success` field for the action result and `collision_observed` before interpreting `collision_events`. The SQLite ledger is at `$trial_dir/results/trials.sqlite3`, with launch logs under `$trial_dir/results/runtime_logs/`.
 
-## Experiment design
+### Reproduce the planner comparison
 
-The protocol compares four configurations on the same simulator seeds across a familiar clear route, a temporary blockage, a cleared passage, and a novel obstacle. It specifies at least 20 trials per configuration and scenario, for a minimum of 320 trials.
+```bash
+python3 scripts/check_memory_route.py --output results/local/route-check
+```
 
-| Configuration | Enabled behavior |
-| --- | --- |
-| A · Baseline | Conventional Nav2 navigation |
-| B · Interpretation | A plus human intervention recording |
-| C · Episodic memory | B plus retrieval of prior episodes |
-| D · Validated memory | C plus checks against current observations |
+Inspect `baseline.json`, `valid.json`, `contradicted.json`, `expired.json`, and `disconnected.json` in the output directory. Each contains the cost grid and the Nav2 path. The check also verifies that the command arbiter is the sole publisher of the final velocity command.
 
-The protocol tracks goal success, interventions, travel time, path length, and observed collisions. Labeled cases support separate measures of retrieval precision, abstention on contradictory evidence, and stale memory reuse. Configuration D passes validated spatial advice to the Nav2 global costmap. The experiment records its navigation outcomes alongside the other three configurations.
+### Record an operator correction
+
+```bash
+python3 scripts/capture_operator.py results/local/operator-session-01 \
+  --environment warehouse --scenario temporary_blockage --seed 501
+```
+
+Choose a fresh session directory. Watch Gazebo and use the capture terminal for keyboard input. Press **W** to advance, **A/D** to turn, **Space** to stop, or **R** to release the override. Let Nav2 finish to save the goal outcome. The session includes a ROS bag, episode database, and trial ledger. The study workflow explains how to freeze separate development and held-out recordings, prepare a blind labeling template, and score the reviewed episodes. [Operator study workflow](plan.md#step-5-operator-study)
+
+## Warehouse study
+
+Four configurations ran across a familiar clear route, a temporary blockage, a cleared passage, and a novel obstacle. Each of the 16 configuration/scenario combinations used the same 20 simulator seeds (`1001–1020`). The execution order, warehouse map, goal, parameters, and prior memory were frozen before scoring. Configurations C and D used an avoidance episode from a scripted commissioning run.
+
+| Configuration | Enabled behavior | Goals reached | Recorded collisions |
+| --- | --- | ---: | ---: |
+| A · Baseline | Conventional Nav2 navigation | 80 / 80 | 0 |
+| B · Interpretation | A plus intervention recording and interpretation | 80 / 80 | 0 |
+| C · Episodic memory | B plus retrieval of prior episodes | 79 / 80 | 0 |
+| D · Validated memory | C plus validation and the global costmap memory layer | 80 / 80 | 0 |
+| **Total** | | **319 / 320** | **0** |
+
+**The only aborted goal was C, cleared passage, seed 1003.** The audit reconciled all 320 scored outcomes to individual trial records. Two interrupted attempts were retried, giving 322 attempts in total. Collision sensing was active in all 320 scored trials, and all 12 comparisons with baseline had 20 collision-observed seed pairs.
+
+Baseline and validated memory both reached every goal in this study. The two-corridor test above isolates the route change caused by validated advice. Accuracy on human-labeled, held-out warehouse corrections remains unmeasured. [Per-trial outcomes](results/warehouse-step6/outcomes.csv) · [Final audit](results/warehouse-step6/audit.json) · [Experiment protocol](experiments/protocols/mnemos_ablation.yaml) · [Reproduction workflow](plan.md#steps-6-and-7)
 
 ## Repository guide
 
-| Resource | Contents |
+| Start here | Contents |
 | --- | --- |
-| [ROS packages](src/) | Robot description, simulation, launch files, control, intervention capture, memory, reasoning, and evaluation |
-| [Baseline runbook](docs/BASELINE_RUNBOOK.md) | Simulation bringup and sensor checks |
-| [Cognitive architecture](docs/COGNITIVE_ARCHITECTURE.md) | Episode contents, retrieval, validation, and command arbitration |
-| [Experiment guide](docs/EXPERIMENTATION.md) and [ablation protocol](experiments/protocols/mnemos_ablation.yaml) | Trial design, metrics, and acceptance criteria |
-| [Workflow scripts](scripts/) | Map capture, goal execution, command checks, dataset evaluation, and reporting |
-| [Contributing](CONTRIBUTING.md) | Development and contribution guidance |
+| [Robot description](src/mnemos_robot_description) and [simulation assets](src/mnemos_simulation) | URDF, Gazebo models, warehouse world, and matching localization map |
+| [Bringup](src/mnemos_bringup) and [control](src/mnemos_control) | Launch composition, ROS–Gazebo bridges, Nav2 configuration, and command arbitration |
+| [Intervention](src/mnemos_intervention), [memory](src/mnemos_memory), and [reasoning](src/mnemos_reasoning) | Episode capture, SQLite storage, retrieval, validation, and advice |
+| [Costmap layer](src/mnemos_costmap) | C++ Nav2 plugin that applies validated spatial preferences |
+| [Evaluation](src/mnemos_evaluation), [experiments](experiments), and [scripts](scripts) | Trial ledger, fixtures, randomized study runner, and evidence checks |
+| [Completion plan](plan.md) and [milestone record](MILESTONE_SUMMARY.md) | Acceptance criteria, executed runs, and remaining evidence |
 
-MNEMOS is licensed under the [Apache License 2.0](LICENSE). To cite the software, credit MNEMOS Contributors and include the repository URL and the commit used for the experiment.
+## Contributing and citation
+
+See the [contribution guide](CONTRIBUTING.md) for development instructions. To cite an experiment, credit **MNEMOS Contributors** and include the repository URL and the revision you ran. The audited warehouse study used [revision 7450120](https://github.com/ashmitsingh7/MNEMOS/tree/7450120187b1441aa4caf7c30b76605644addeb3). The project is distributed under the [Apache License 2.0](LICENSE).

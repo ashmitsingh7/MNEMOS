@@ -1,0 +1,47 @@
+{
+  "step": 8,
+  "synthetic": true,
+  "scope": "single warehouse simulation; console integration smoke only",
+  "session": {
+    "bag_reference": "849750e0-3d31-4569-aea5-6d4df1c65ed9",
+    "seed": 2001,
+    "scenario": "temporary_blockage",
+    "configuration": "B_interpretation",
+    "environment": "warehouse",
+    "input_device": "scripted",
+    "ui_mode": "lidar_fpv",
+    "ui_version": "lidar-fpv-1",
+    "git_revision": "740a190f4c9539b3a89747c0048d14ca2c29b605"
+  },
+  "episodes": [
+    {
+      "identifier": "201fa5ed-9123-4b92-a610-db7f389bdc4c",
+      "kind": "wait",
+      "bag_reference": "849750e0-3d31-4569-aea5-6d4df1c65ed9"
+    }
+  ],
+  "outcomes": [
+    {
+      "identifier": "325a1134-fb85-4124-917c-f46ccd408d5b",
+      "created_at": 1796637419.8845265,
+      "configuration": "B_interpretation",
+      "scenario": "temporary_blockage",
+      "success": 0,
+      "duration_seconds": 120.00764055800028,
+      "path_length_meters": 1.025371322149393,
+      "interventions": 1,
+      "collision_events": 0,
+      "notes": "goal={'x': 3.2, 'y': 0.1, 'yaw': 0.0}; episodes=empty_trial_database; memory_dataset=unannotated; goal exceeded 120.0s timeout",
+      "collision_observed": 1,
+      "seed": 2001,
+      "retrieval_precision": null,
+      "contradiction_abstention_rate": null,
+      "stale_memory_reuse_rate": null
+    }
+  ],
+  "build_packages": 10,
+  "tests_passed": 83,
+  "optional_camera_overlay": "deferred",
+  "capture_gate_passed": true,
+  "navigation_succeeded": false
+}

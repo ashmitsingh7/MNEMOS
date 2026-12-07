@@ -5,3 +5,7 @@
 - Nav2's velocity smoother caps commands at 0.45 m/s and 1.50 rad/s; the controller's nominal forward speed is 0.25 m/s. The console will read these installed parameters, use nominal speed normally, and reserve the cap for Shift.
 - The literal 300 ms key-event watchdog requires repeated keyboard events while holding a key. The console enables pygame key repeat; a missed repeat stops motion and requires a new drive key event. Focus loss clears held keys.
 - The appended plan preserves the owner's requirements in a compact execution specification; the earlier plan prefix is unchanged.
+- Step 8's optional camera overlay is deferred; the lidar display and radar are implemented.
+- Added an ignored `results/local/COLCON_IGNORE` so the required plain colcon command does not discover the old isolated runtime checkout as a duplicate package.
+- Archives also exclude `outputs/` itself to avoid recursively embedding previous archives.
+- Step 8's synthetic key sequence produced one episode classified as `wait`. The navigation goal timed out at 120 s, with one intervention and zero observed contacts. The episode-capture exit criterion passed; this run is not navigation-success or human-accuracy evidence.

@@ -11,3 +11,7 @@ The standalone node takes `--seed`, `--output`, `--linear-accel` (0.8 m/s²), `-
 For a synthetic rehearsal use `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy python3 scripts/capture_operator.py results/local/console-smoke-2001 --seed 2001 --ui lidar_fpv --scripted-check turn --headless`. It posts pygame key events after autonomous motion starts. This is synthetic evidence, not a human demonstration.
 
 The optional camera overlay is deferred. Human velocity still enters the existing arbiter directly; lidar proximity warnings do not add autonomous collision monitoring to human commands.
+
+## Executed check
+
+At implementation revision `740a190`, all 10 packages built and all 83 unit tests passed. Synthetic seed 2001 produced one linked recorder episode through pygame key events, with `ui_mode: lidar_fpv`. The interpreter labeled it `wait`. The navigation action timed out after 120 seconds; contact observation was active and recorded zero events. See `results/step8-console/smoke.json`. This validates the UI-to-recorder path, not goal success or human interpretation accuracy.

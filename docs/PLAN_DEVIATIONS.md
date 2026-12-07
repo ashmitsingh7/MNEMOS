@@ -9,3 +9,4 @@
 - Added an ignored `results/local/COLCON_IGNORE` so the required plain colcon command does not discover the old isolated runtime checkout as a duplicate package.
 - Archives also exclude `outputs/` itself to avoid recursively embedding previous archives.
 - Step 8's synthetic key sequence produced one episode classified as `wait`. The navigation goal timed out at 120 s, with one intervention and zero observed contacts. The episode-capture exit criterion passed; this run is not navigation-success or human-accuracy evidence.
+- Following the owner's request after the Step 8 manual session, added an AWS warehouse asset port before Step 9. This is an environment integration smoke check, not completion of Step 12 or a scored new research study. Original frozen worlds/results are preserved; the new map session is `aws-warehouse-v1`.

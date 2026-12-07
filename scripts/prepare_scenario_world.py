@@ -15,7 +15,7 @@ def create_world(scenario: str, goal_x: float, goal_y: float, destination: Path,
                  environment: str = 'warehouse', cart_height: float = 0.56) -> Path:
     if scenario not in (*SCENARIOS, *TRAFFIC_SCENARIOS):
         raise ValueError(f'unknown scenario: {scenario}')
-    if environment not in ('lab', 'warehouse'):
+    if environment not in ('lab', 'warehouse', 'aws_warehouse'):
         raise ValueError(f'unknown environment: {environment}')
     if not 0.15 <= cart_height <= 0.8:
         raise ValueError('cart height must be between 0.15 and 0.8 m')
@@ -83,14 +83,14 @@ def create_world(scenario: str, goal_x: float, goal_y: float, destination: Path,
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--environment', choices=('lab', 'warehouse'), default='warehouse')
+    parser.add_argument('--environment', choices=('lab', 'warehouse', 'aws_warehouse'), default='warehouse')
     parser.add_argument('--scenario', choices=(*SCENARIOS, *TRAFFIC_SCENARIOS), required=True)
     parser.add_argument('--goal-x', type=float, required=True)
     parser.add_argument('--goal-y', type=float, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--cart-height', type=float, default=0.56)
     args = parser.parse_args()
-    xmax, ymax = (3, 3) if args.environment == 'lab' else (6.5, 4.5)
+    xmax, ymax = {'lab': (3, 3), 'warehouse': (6.5, 4.5), 'aws_warehouse': (7, 10.5)}[args.environment]
     if not (abs(args.goal_x) < xmax and abs(args.goal_y) < ymax):
         parser.error('goal coordinates are outside the selected environment')
     path = create_world(args.scenario, args.goal_x, args.goal_y, args.output,

@@ -1,11 +1,12 @@
 """Launch Gazebo Harmonic, bridge its ROS interfaces, and publish robot frames."""
 from pathlib import Path
+import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, SetEnvironmentVariable
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration, PythonExpression
+from launch.substitutions import LaunchConfiguration, PythonExpression, EnvironmentVariable
 from launch_ros.actions import Node
 
 
@@ -43,5 +44,7 @@ def generate_launch_description():
         DeclareLaunchArgument('use_sim_time', default_value='true'),
         DeclareLaunchArgument('headless', default_value='false'),
         DeclareLaunchArgument('seed', default_value='1', description='Gazebo random seed for repeatable scenarios.'),
+        SetEnvironmentVariable('GZ_SIM_RESOURCE_PATH', [str(sim_share / 'models'), os.pathsep,
+            EnvironmentVariable('GZ_SIM_RESOURCE_PATH', default_value='')]),
         gazebo, bridge, state_publisher, spawn, readiness,
     ])

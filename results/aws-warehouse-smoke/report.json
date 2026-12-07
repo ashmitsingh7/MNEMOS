@@ -1,0 +1,46 @@
+{
+  "scope": "Simulation only; one engineering integration smoke run, not a preregistered research study",
+  "upstream_revision": "ee0af733315e78432408c3cd98d378ecee5f767c",
+  "outcome": {
+    "identifier": "b978900f-bfbd-4f7b-9346-ffdf9bf0f945",
+    "created_at": 1796664688.803391,
+    "configuration": "A_baseline",
+    "scenario": "familiar_clear",
+    "success": 1,
+    "duration_seconds": 25.432119315000023,
+    "path_length_meters": 3.9750262018933986,
+    "interventions": 0,
+    "collision_events": 0,
+    "notes": "goal={'x': 0.0, 'y': 4.0, 'yaw': 1.57079632679}; episodes=empty_trial_database; memory_dataset=unannotated;",
+    "collision_observed": 1,
+    "seed": 8004,
+    "retrieval_precision": null,
+    "contradiction_abstention_rate": null,
+    "stale_memory_reuse_rate": null
+  },
+  "tests_passed": 87,
+  "build_packages": 10,
+  "previous_attempts": [
+    {
+      "seed": 8002,
+      "result": "World load failed: invalid static inertia; removed unused inertia"
+    },
+    {
+      "seed": 8003,
+      "result": "Goal rejected outside map: upstream PGM orientation differs from PNG referenced in upstream YAML; switched to PNG"
+    }
+  ],
+  "asset_hashes": {
+    "worlds/aws_warehouse.sdf": "df4e5935ae528eff8685c21fe8832a13e1eb0f509a4048caba610f83d2c77cc9",
+    "maps/aws_warehouse.yaml": "2f5523c6f6f345db250293aa0e3a3b9b4f87f8a13be174500d17910c4847568a",
+    "maps/aws_warehouse.png": "73fe0596f70e5984145284cbe48ff7ab9d8af95c44a6676ff88e77344f8dc574"
+  },
+  "base_revision": "6bbcc29e4321a96448a384172f7fdc07a94aaa4d",
+  "working_tree_modified_during_integration": true,
+  "integration_source_sha256": {
+    "scripts/run_seeded_trial.py": "2b791e5aca44209c51903d643e0cc2287520d4b9113e46822a29e6426f484c04",
+    "scripts/prepare_scenario_world.py": "caab0390ea44863885e0cc5b840ada67419d7af9cb12488744b295e035b0a903",
+    "src/mnemos_bringup/launch/simulation.launch.py": "6ce5b84ee90e18a198202433e8046fc2bf93586da8b86c37cd5aae6e54695203",
+    "src/mnemos_bringup/launch/realistic_warehouse.launch.py": "de7e056d130f8343362a2249767ae5b096eeaebac462892956e1a59cc2a14fdf"
+  }
+}

@@ -102,7 +102,7 @@ def main():
     parser.add_argument('--seed', required=True, type=int)
     parser.add_argument('--ui', choices=('lidar_fpv', 'terminal'), default='lidar_fpv')
     parser.add_argument('--scenario', choices=SCENARIOS, default='temporary_blockage')
-    parser.add_argument('--environment', choices=('lab', 'warehouse'), default='warehouse')
+    parser.add_argument('--environment', choices=('lab', 'warehouse', 'aws_warehouse'), default='warehouse')
     parser.add_argument('--domain', type=int, default=79, help='Unused local simulation ROS domain')
     parser.add_argument('--headless', action='store_true', help='Run without the Gazebo window.')
     parser.add_argument('--scripted-check', choices=('turn', 'wait', 'avoid-blockage'),
@@ -130,12 +130,17 @@ def main():
     if args.environment == 'warehouse':
         map_file = ROOT / 'src/mnemos_simulation/maps/warehouse.yaml'
         goal = ROOT / 'experiments/fixtures/warehouse/goal.json'
+    if args.environment == 'aws_warehouse':
+        map_file = ROOT / 'src/mnemos_simulation/maps/aws_warehouse.yaml'
+        goal = ROOT / 'experiments/fixtures/aws_warehouse/goal.json'
     command = [sys.executable, str(ROOT / 'scripts/run_seeded_trial.py'), '--configuration', config,
                '--scenario', args.scenario, '--seed', str(args.seed), '--bag-reference', reference,
                '--environment', args.environment, '--map', str(map_file), '--goal', str(goal),
                '--database', 'trial.sqlite3', '--initial-pose', '0', '0', '0']
     if args.environment == 'warehouse':
         command += ['--map-session-id', 'warehouse-v1']
+    if args.environment == 'aws_warehouse':
+        command += ['--map-session-id', 'aws-warehouse-v1']
     if args.headless or args.scripted_check:
         command.append('--headless')
     with (run / 'bag.log').open('w') as bag_log, (run / 'trial.log').open('w') as trial_log:

@@ -50,7 +50,7 @@ def main() -> int:
     parser.add_argument('--configuration', choices=tuple(LAUNCH_PROFILES), required=True)
     parser.add_argument('--scenario', choices=(*SCENARIOS, *TRAFFIC_SCENARIOS), required=True)
     parser.add_argument('--seed', type=int, required=True)
-    parser.add_argument('--environment', choices=('lab', 'warehouse'),
+    parser.add_argument('--environment', choices=('lab', 'warehouse', 'aws_warehouse'),
                         help='Defaults to lab for the archived lab fixture and warehouse otherwise.')
     parser.add_argument('--map-session-id', help='Stable map identity when replaying frozen episodes.')
     parser.add_argument('--map', type=Path, required=True)

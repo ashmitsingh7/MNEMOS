@@ -261,6 +261,14 @@ python3 scripts/traffic_study.py freeze results/local/new-traffic-study \
 python3 scripts/traffic_study.py run results/local/new-traffic-study --domain 96
 ```
 
+## Realistic warehouse environment
+
+MNEMOS also runs in a locally bundled [AWS Small Warehouse port for Gazebo Harmonic](docs/REALISTIC_WAREHOUSE.md), with textured racks, cartons, floor markings, bins, and a pallet jack. The original benchmark warehouse remains available.
+
+![Onboard camera in the AWS warehouse](docs/media/aws-warehouse-onboard.jpg)
+
+Use `--environment aws_warehouse` with the capture or trial runner. The new map uses the separate `aws-warehouse-v1` session. An engineering smoke run reached its goal in **25.43 s**, traveling **3.98 m**, with zero observed contacts. [Launch instructions, provenance, and limitations](docs/REALISTIC_WAREHOUSE.md) · [Measured outcome](results/aws-warehouse-smoke/report.json)
+
 ## Quickstart
 
 ### Build and test

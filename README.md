@@ -4,7 +4,7 @@
 
 MNEMOS is a ROS 2 research platform for a simulated warehouse autonomous mobile robot (AMR). **When a person steers around an obstacle, what should the robot remember the next time it visits that aisle?** MNEMOS records the correction, checks it against the next lidar observation, and can use a validated memory to change the route Nav2 plans.
 
-[Watch the warehouse delivery](#warehouse-delivery) · [See memory change a route](#how-memory-changes-a-route) · [Run it locally](#quickstart) · [Inspect the 320-trial study](#warehouse-study)
+[Watch the warehouse delivery](#warehouse-delivery) · [See memory change a route](#how-memory-changes-a-route) · [Run it locally](#quickstart) · [Inspect the 320-trial study](#warehouse-study) · [Problem statement](#problem-statement-and-research-scope) · [Data flows](#detailed-data-flow) · [Decisions](#how-decisions-are-made) · [Snapshots](#recorded-snapshots)
 
 ## Warehouse delivery
 
@@ -73,6 +73,194 @@ flowchart LR
 
 [Architecture notes](docs/COGNITIVE_ARCHITECTURE.md) · [Intervention recorder](src/mnemos_intervention/mnemos_intervention/recorder.py) · [Memory adviser](src/mnemos_reasoning/mnemos_reasoning/memory_advisor.py) · [Costmap plugin](src/mnemos_costmap/src/memory_layer.cpp)
 
+## Problem statement and research scope
+
+Warehouse layouts change as carts, people, and freight move through aisles. A correction that helped a robot yesterday can become misleading when that aisle clears. MNEMOS investigates how an AMR can retain useful human navigation corrections while withdrawing advice when current observations no longer support it.
+
+The research question is: **can spatially anchored, validated episodic memory improve navigation decisions without reusing contradictory or outdated experience?** The implemented pipeline captures explicit overrides, interprets them, stores episodes, retrieves relevant candidates, validates current context, and emits bounded spatial advice. Navigation remains executable when the adviser abstains.
+
+The current evidence covers simulation, deterministic memory checks, a 320-trial warehouse ablation, and a separate 24-trial coordinated-traffic matrix. Human-labeled held-out correction accuracy remains unmeasured. These results do not establish physical robot reliability or a general improvement over baseline: baseline and validated memory both reached 80/80 goals in the frozen warehouse study.
+
+## AMR components and their roles
+
+| Component | Implemented role | Contribution to MNEMOS |
+| --- | --- | --- |
+| Differential-drive carrier | 0.54 × 0.42 m chassis, two drive wheels, payload deck | Provides a warehouse delivery platform and repeatable motion |
+| Wheel odometry | Reports motion and supports the odom frame | Supplies navigation context and measured path length |
+| 2D lidar | 720 samples, 10 Hz, up to 8 m; sensor height 0.25 m | Supports AMCL, obstacle costmaps, and memory scan comparison |
+| RGB-D camera | 640 × 480 images and depth at 15 Hz | Supports the separate mapping workflow and recorded observation; it is not the active collision-monitor input |
+| IMU | Simulated sensor and ROS bridge | Makes inertial measurements available; the trials do not establish an IMU fusion benefit |
+| Saved occupancy map and AMCL | Localize the robot against the warehouse grid | Put goals, observations, and remembered locations into spatial context |
+| NavFn and Regulated Pure Pursuit | Global route planning and route following | Convert a goal and costmap into autonomous motion |
+| Collision monitor | Stop, slowdown, and footprint approach checks | Constrains autonomous commands using live lidar |
+| Command arbiter | Selects autonomy or explicit human override; stops on stale input | Owns the final velocity command and preserves intervention provenance |
+| Intervention recorder and interpreter | Compare operator and autonomous intent and label episodes | Turn corrections into stored experience |
+| SQLite episode store and adviser | Retrieve and validate contextual memories | Decide whether previous experience remains applicable |
+| C++ memory costmap layer | Applies bounded, expiring costs around a remembered location | Lets accepted experience influence route selection |
+| Environment contact sensors and trial ledger | Record contact observability, collisions, goals, and travel | Provide evidence for evaluation; these are simulated environment sensors, not a physical bumper |
+
+[Robot sensor model](src/mnemos_simulation/worlds/mnemos_robot.sdf) · [Robot frames](src/mnemos_robot_description/urdf/mnemos.urdf) · [Nav2 parameters](src/mnemos_bringup/config/nav2_params.yaml)
+
+## Detailed data flow
+
+```mermaid
+flowchart TB
+    World[Gazebo warehouse] --> Scan[Lidar scan]
+    World --> Odom[Wheel odometry]
+    Map[Saved occupancy map] --> AMCL[AMCL pose estimate]
+    Scan --> AMCL
+    Odom --> AMCL
+    AMCL --> TF[Map to odom to robot transforms]
+    Scan --> Costs[Live obstacle costmaps]
+    Map --> Costs
+    TF --> Costs
+    Goal[Delivery goal] --> Planner[NavFn global planner]
+    Costs --> Planner
+    Planner --> Follow[Regulated Pure Pursuit]
+    Follow --> Smooth[Velocity smoother]
+    Smooth --> Monitor[Collision monitor]
+    Scan --> Monitor
+    Monitor --> Auto[Autonomous velocity]
+    Auto --> Arbiter[Command arbiter]
+    Human[Operator velocity and override flag] --> Arbiter
+    Arbiter --> Drive[Final cmd_vel and wheel motion]
+    Drive --> World
+    Human --> Record[Intervention recorder]
+    Auto --> Record
+    Scan --> Record
+    Odom --> Record
+    TF --> Record
+    Record --> DB[(Episode database)]
+    DB --> Recall[Context retrieval]
+    Odom --> Recall
+    Scan --> Validate[Memory validation]
+    Recall --> Validate
+    Validate --> Advice[Advice with location and expiry]
+    Advice --> Layer[Memory costmap layer]
+    Layer --> Costs
+    World --> Contacts[Contact observations]
+    Contacts --> Ledger[(Trial ledger)]
+    Odom --> Ledger
+    Goal --> Outcome[Navigation action result]
+    Outcome --> Ledger
+```
+
+| Interface or artifact | Producer → consumer | Data and purpose |
+| --- | --- | --- |
+| `/scan` | Gazebo bridge → AMCL, costmaps, recorder, adviser, collision monitor | Lidar observations for localization, geometry comparison, and obstacle response |
+| `/odom` | Drive simulation → navigation, recorder, adviser, evaluation | Robot motion, contextual position, and traveled distance |
+| `/map` and TF | Map server and localization → navigation and spatial consumers | Occupancy geometry and coordinate transformations |
+| `/cmd_vel_autonomy` | Collision monitor → arbiter and recorder | Autonomous command after the monitor's checks |
+| `/cmd_vel_human`, `/mnemos/human_override` | Operator interface → arbiter and recorder | Explicit human intent and override state |
+| `/cmd_vel` | Command arbiter → Gazebo drive | Final bounded velocity command |
+| `/mnemos/command_arbitration` | Arbiter → evaluation and observers | Selected source and reason |
+| `/mnemos/memory_advice` | Adviser → memory layer and observers | Validation result, explanation, spatial identity, and bounded influence |
+| `/mnemos/contact` | Environment contact sensors → trial runner | Contact observations; robot/environment pairs are counted separately from ground contacts |
+| Episode SQLite and ROS bags | Recorder and capture workflow → retrieval and scoring | Durable episodes linked to intervention intervals and source evidence |
+| Trial SQLite and traffic JSONL | Goal runner and traffic controller → study report | Goal outcomes, contact counts, cart motion, clearance samples, and yield decisions |
+
+## How decisions are made
+
+### Memory acceptance and withdrawal
+
+```mermaid
+flowchart TD
+    Tick[Adviser update] --> Fresh{Fresh odometry and lidar?}
+    Fresh -->|No| Abstain[Abstain and emit zero influence]
+    Fresh -->|Yes| Retrieve[Retrieve contextual episodes from the same map session]
+    Retrieve --> Candidate{Applicable candidate available?}
+    Candidate -->|No| Abstain
+    Candidate -->|Yes| Validate[Check age and current contextual evidence]
+    Validate --> Eligible{Valid positive advice?}
+    Eligible -->|No| Abstain
+    Eligible -->|Yes| Spatial{Usable location, frame, session, and expiry?}
+    Spatial -->|No| Clear[Reject or remove memory patch]
+    Spatial -->|Yes| Bound[Apply bounded cost to designated free cells]
+    Bound --> Replan[Nav2 plans using the resulting costmap]
+    Abstain --> Clear
+    Loss[Advice expires or adviser disconnects] --> Clear
+    Clear --> Base[Restore baseline memory contribution]
+```
+
+The live adviser defaults to a 2.5 s input freshness limit. The memory layer preserves occupied, inflated, and unknown cells, and the controlled route test checks that contradicted, expired, and disconnected cases restore the baseline grid and route. Advice is an expiring spatial cost contribution; it does not directly command the wheels.
+
+### Velocity ownership
+
+```mermaid
+flowchart TD
+    Update[Arbiter update] --> Override{Explicit override active?}
+    Override -->|Yes| HumanFresh{Fresh human command?}
+    HumanFresh -->|Yes| Human[Select human command]
+    HumanFresh -->|No| Stop[Publish zero velocity]
+    Override -->|No| AutoFresh{Fresh autonomous command?}
+    AutoFresh -->|Yes| Auto[Select autonomous command]
+    AutoFresh -->|No| Stop
+    Human --> Clamp[Clamp linear and angular speed]
+    Auto --> Clamp
+    Clamp --> Output[Publish final cmd_vel]
+    Stop --> Output
+```
+
+The arbiter defaults to a 0.35 s command timeout, 0.45 m/s linear limit, and 1.50 rad/s angular limit. The collision monitor sits on the autonomous command branch. Human override enters the arbiter separately, so the current wiring must not be interpreted as collision-monitor protection of every human command. See [arbitration policy](src/mnemos_control/mnemos_control/policy.py).
+
+### Coordinated traffic decisions
+
+```mermaid
+flowchart TD
+    Motion[First autonomous motion] --> Schedule[Advance cart schedule on simulation time]
+    Schedule --> Fresh{Fresh robot odometry?}
+    Fresh -->|No| Pause[Pause cart motion]
+    Fresh -->|Yes| Edge{Cart leaving aisle edge?}
+    Edge -->|Yes| Priority{Robot reaches conflict zone first?}
+    Priority -->|Yes| Yield[Wait at edge]
+    Priority -->|No| Clearance[Check next cart movement clearance]
+    Edge -->|No| Clearance
+    Clearance --> Safe{Movement clears robot?}
+    Safe -->|Yes| Move[Move cart and record pose]
+    Safe -->|No| Retreat[Retreat toward side away from robot when clear]
+    Retreat --> Yield
+    Move --> Schedule
+    Yield --> Schedule
+    Pause --> Schedule
+```
+
+This controller uses robot odometry to coordinate the cart. It is an environmental traffic policy, and the low-cart result depends on that coordination. The robot's lidar alone cannot detect a cart below its scan plane. [Traffic implementation and evidence](docs/WAREHOUSE_TRAFFIC.md)
+
+## Recorded snapshots
+
+These are frames extracted from the existing warehouse delivery video. They show the filmed delivery, not the later traffic stress matrix.
+
+| Mission overview · 0:14 | Passing the obstruction · 1:01 | Receiving approach · 1:28 |
+| --- | --- | --- |
+| ![Mission overview from recorded delivery](docs/media/warehouse-overview.jpg) | ![AMR passing the obstruction](docs/media/warehouse-obstacle.jpg) | ![Receiving approach from recorded delivery](docs/media/warehouse-receiving.jpg) |
+
+The [delivery video](docs/media/warehouse-delivery.mp4?raw=true), [planner comparison video](docs/media/memory-route-comparison.mp4?raw=true), and [interactive architecture explorer](docs/architecture/index.html) complement the flowcharts. Serve the explorer locally using the command above; GitHub displays its source rather than running the HTML page.
+
+## Evidence and remaining limits
+
+| Evidence | Measured result | What it establishes |
+| --- | --- | --- |
+| Filmed delivery | 3/3 goals, 11.72 m odometry travel, zero observed contacts | One successful multi-goal mission |
+| Controlled route fixture | Valid memory changes route; stale, contradicted, or disconnected advice restores baseline | Isolated effect and withdrawal of the memory cost contribution |
+| Frozen warehouse ablation | 319/320 goals; contact sensing active throughout; zero contacts | Outcomes across four configurations and four static scenarios |
+| Paired traffic matrix | 24/24 goals; zero contacts; minimum sampled center distance 0.813 m | Tested coordinated traffic outcomes across six profiles and two seeds |
+| Repeated-traffic coverage | 12/16 runs completed at least two full crossings | Four nominal runs completed only one before the goal; coverage remains explicitly incomplete |
+| Current automated suite | 78 tests passed at the traffic implementation milestone | Software regression evidence, separate from live trial results |
+
+The traffic matrix contains 12 baseline/validated-memory pairs. It is too small to estimate deployment reliability, and its success does not establish safe handling of uncooperative carts or people. Human-labeled intervention accuracy, real hardware integration, and broader sensing coverage remain future work. Configured docking parameters do not constitute a validated autonomous charging workflow.
+
+For audit and reproduction, use the [warehouse outcomes](results/warehouse-step6/outcomes.csv), [warehouse audit](results/warehouse-step6/audit.json), [traffic protocol](results/traffic-study/protocol.json), [traffic report](results/traffic-study/report.json), and individual trial ledgers and traces under `results/traffic-study/attempts/`.
+
+```bash
+# Regenerate the published traffic report from its raw ledgers and traces.
+python3 scripts/traffic_study.py report results/traffic-study
+
+# Freeze a fresh study using the published prior, then execute it.
+python3 scripts/traffic_study.py freeze results/local/new-traffic-study \
+  --seeds 4202 4203 --prior results/traffic-study/inputs/prior.sqlite3
+python3 scripts/traffic_study.py run results/local/new-traffic-study --domain 96
+```
+
 ## Quickstart
 
 ### Build and test
@@ -86,7 +274,7 @@ source /opt/ros/jazzy/setup.bash
 
 rosdep update
 rosdep install --from-paths src --ignore-src --rosdistro jazzy --skip-keys ament_python -y
-colcon build --symlink-install --parallel-workers 2
+colcon build --base-paths src --symlink-install --parallel-workers 2
 source install/setup.bash
 
 python3 -m unittest discover -s tests -v

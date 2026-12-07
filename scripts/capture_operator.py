@@ -100,6 +100,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('directory', type=Path)
     parser.add_argument('--seed', required=True, type=int)
+    parser.add_argument('--ui', choices=('lidar_fpv', 'terminal'), default='lidar_fpv')
     parser.add_argument('--scenario', choices=SCENARIOS, default='temporary_blockage')
     parser.add_argument('--environment', choices=('lab', 'warehouse'), default='warehouse')
     parser.add_argument('--domain', type=int, default=79, help='Unused local simulation ROS domain')
@@ -107,12 +108,12 @@ def main():
     parser.add_argument('--scripted-check', choices=('turn', 'wait', 'avoid-blockage'),
                         help='Run a headless synthetic capture when autonomy moves. No keyboard input.')
     args = parser.parse_args()
-    if (not args.scripted_check and not sys.stdin.isatty()) or args.seed < 0 or not 0 <= args.domain <= 101:
+    if (args.ui == 'terminal' and not args.scripted_check and not sys.stdin.isatty()) or args.seed < 0 or not 0 <= args.domain <= 101:
         parser.error('Use an interactive terminal, a nonnegative seed and a domain from 0 to 101.')
     run = args.directory.resolve()
     if run.exists():
         parser.error(f'{run} exists. Choose a fresh session directory.')
-    if not args.scripted_check:
+    if args.ui == 'terminal' and not args.scripted_check:
         input(f'Press Enter when ready to start simulated trial {args.seed}. ')
     run.mkdir(parents=True)
     reference = str(uuid4())
@@ -121,6 +122,8 @@ def main():
     config = 'B_interpretation'
     metadata = dict(bag_reference=reference, seed=args.seed, scenario=args.scenario,
                     configuration=config, environment=args.environment, input_device='scripted' if args.scripted_check else 'keyboard')
+    metadata.update(ui_mode=args.ui, ui_version='lidar-fpv-1' if args.ui == 'lidar_fpv' else 'terminal-1',
+                    git_revision=subprocess.check_output(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'], text=True).strip())
     (run / 'session.json').write_text(json.dumps(metadata, indent=2) + '\n')
     fixture = ROOT / 'experiments/fixtures/startup'
     map_file, goal = fixture / 'lab.yaml', fixture / 'goal.json'
@@ -143,6 +146,12 @@ def main():
             trial = subprocess.Popen(command, cwd=run, stdout=trial_log, stderr=subprocess.STDOUT,
                                      start_new_session=True)
             try:
+                if args.ui == 'lidar_fpv':
+                    if args.scripted_check:
+                        os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
+                        os.environ.setdefault('SDL_AUDIODRIVER', 'dummy')
+                    from mnemos_intervention.operator_console import run_console
+                    return run_console(trial, bag, args.scripted_check)
                 return drive(trial, bag, {'turn': 'a', 'wait': ' '}.get(args.scripted_check, args.scripted_check))
             finally:
                 if trial.poll() is None:

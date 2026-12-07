@@ -26,3 +26,9 @@ and reproducibility invariants.
 ## Reporting issues
 Use the `report` skill workflow or open a GitHub issue with reproduction steps,
 environment details, and logs.
+
+## Operator console dependencies
+
+Install `python3-pygame` and `python3-yaml` with apt/rosdep before building.
+For a Python virtual environment, use `python3 -m pip install pygame PyYAML`.
+UI tests use `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy`.

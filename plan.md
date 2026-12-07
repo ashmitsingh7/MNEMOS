@@ -110,3 +110,101 @@ Step 4 implementation and deterministic simulation gate passed. The layer is dis
 
 - Step 6 passed on frozen revision `7450120`. All 320 unique configuration/scenario/seed combinations matched their recorded attempts. Each of the 16 cells used all 20 seeds, and each of the 12 comparisons against baseline had 20 collision-observed seed pairs. The seven frozen input hashes matched.
 - The warehouse AMR reached 319 goals. Nav2 aborted the retrieval-only run (C, cleared passage, seed 1003). Collision sensing was active for all 320 trials and recorded zero events. Two interrupted attempts produced no outcome and were retried, giving 322 attempts for 320 scored results. The C and D arms used a scripted warehouse prior. [Outcomes in frozen run order](results/warehouse-step6/outcomes.csv) · [Step 6 audit](results/warehouse-step6/audit.json)
+
+## Steps 8-13
+
+> Next-phase plan supplied by the project owner. Steps 1–7 above are preserved unchanged. Execute Steps 8–13 in order. The existing study used scripted memory; baseline A and validated memory D both reached 80/80 goals, and human interpretation accuracy remains unmeasured.
+
+### Working agreement
+
+1. Surgical edits only; read each step's source files before writing. Code wins over this plan where names differ; record discrepancies in `docs/PLAN_DEVIATIONS.md`.
+2. Never modify `results/warehouse-step6/`, `results/traffic-study/`, or `experiments/protocols/mnemos_ablation.yaml`. New studies use new protocols/directories. Seeds 1001–1020 remain reserved.
+3. Pre-register every new study in YAML: scenarios, configurations, seeds, one primary metric per scenario, and statistical test. Commit and tag before scored trials. Pilots may precede freezing but are never results. Do not tune on held-out data or alter scenarios after scoring.
+4. Report nulls and failures honestly. Scope every report to simulation and one or two warehouse maps.
+5. Every new module gets unit tests. Each step requires `colcon build --symlink-install --parallel-workers 2`, `source install/setup.bash`, and `python3 -m unittest discover -s tests -v`. Existing tests must keep passing.
+6. Every new script takes `--seed` and `--output`, uses a fresh output directory, and records the git revision. Environment: Ubuntu 24.04, ROS 2 Jazzy, Gazebo Harmonic; `--headless` for Gazebo, `SDL_VIDEODRIVER=dummy` for UI tests.
+7. After each completed step, zip project files to `outputs/mnemos-step-<N>.zip`, excluding `build/`, `install/`, `log/`, `results/local/`, `.git/`, and `__pycache__/`. Summarize changes, tests, and remaining work.
+8. Ask only when blocked. Resolve ambiguity conservatively and document it.
+
+### Step 8: Operator console (lidar first-person view + WASD)
+
+**Purpose:** Replace jerky terminal driving with key-release-aware capture for Step 10.
+
+**Read first:** `scripts/capture_operator.py`, `src/mnemos_control`, `src/mnemos_intervention/mnemos_intervention/recorder.py`, Nav2 velocity parameters, and Step 5 above.
+
+- Add `operator_console.py` and an `operator_console` entry point in `mnemos_intervention`, using pygame.
+- Render `/scan` as a forward ±50° view: beam angles map to columns, inverse-range bar heights are bounded, closer bars are brighter, NaN/inf mean open/max range, and neighboring columns get a small median filter. Include a horizon and floor/ceiling gradient.
+- Add a 360° radar inset, robot marker, heading tick, linear/angular command, AUTO/HUMAN mode, available goal status, and a red border below configurable 0.35 m proximity. Never show memory advice/state during capture.
+- W/S forward/back, A/D turn, combinations form arcs, Shift boosts, Space stops, R releases override. Ramp acceleration defaults: 0.8 m/s² and 2.0 rad/s², configurable. Read caps from Nav2 limits.
+- A configurable 300 ms key-event watchdog and focus loss publish zero. Drive keys engage the existing override interface. Preserve arbiter and recorder logic unless a test proves a change necessary; document any change.
+- Preserve capture CLI and outputs; add `--ui {lidar_fpv,terminal}`, default `lidar_fpv`, and metadata `ui_mode`/`ui_version`. Optional `--camera` overlays RGB if available; default off.
+- Declare pygame dependencies and installation in `CONTRIBUTING.md`.
+- Test synthetic empty/wall/gap/inf/NaN scans, capped ramps, watchdog/focus stops, pygame key-up, and a dummy-video scripted ROS capture that produces an episode.
+- **Exit:** build/full tests pass, recorded episode with `ui_mode: lidar_fpv`, `docs/OPERATOR_CONSOLE.md`, zip, summary.
+
+### Step 9: Scenarios where baseline can fail, plus richer metrics
+
+**Read first:** original ablation protocol, warehouse fixtures, `src/mnemos_evaluation`, `scripts/run_seeded_trial.py`, `docs/WAREHOUSE_TRAFFIC.md`.
+
+Implement all four seeded candidates as new fixtures and `experiments/protocols/mnemos_hard_scenarios.yaml`: recurring-hazard aisle; movable blockage near the default cost-minimizing path; preferred longer/clearer corridor; narrow aisle with tight clearance. Placement jitter must be deterministic.
+
+Record goal success, time, odometry path length, minimum obstacle clearance, near-miss events below a predeclared threshold (default 0.30 m), replans, recovery triggers, and contact events with contact observability.
+
+Pilot A and D on each candidate using seeds 9001–9005 (never reuse for scoring). Keep only scenarios showing a measurable baseline deficit on at least one metric; document all outcomes and keep/drop decisions in `docs/PILOT_NOTES.md`. For each kept scenario pre-register one primary metric, paired Wilcoxon signed-rank comparison, bootstrap 95% interval of paired differences, and effect size. Commit/tag `step9-protocol-frozen` before running A–D with seeds 2001–2020. Scripted commissioning memory remains allowed and must be identified.
+
+Optional baseline E only afterward: minimal APPLI-style contextual Nav2 parameter selection from the same corrections, clearly labeled as simplified rather than a reproduction; if too large, write `docs/BASELINE_E_DESIGN.md`.
+
+Publish `results/hard-scenarios/` CSV, per-trial records, reconciled audit JSON, report JSON, and paired-difference plots with intervals. **Exit:** at least two kept scenarios where D beats A with the primary-metric interval excluding zero, **or an honest documented finding that it does not**; reconcile every trial, build/tests, zip, summary.
+
+### Step 10: Human corrections and interpretation accuracy
+
+Cannot recruit operators; provide tooling for the owner. **Read first:** Step 5, capture script, intervention and evaluation packages.
+
+- `scripts/run_operator_session.py`: defined scenarios via Step 8 UI, pseudonymous `op01`-style IDs, no personal data. Manifest records ID, order, seeds, UI version, revision, timestamps. Target 3–5 operators × 20–30 corrections across avoid/prefer/wait/recovery.
+- Split by operator, hold out at least one whole operator. Freeze `experiments/human_study/split.json` and tag before tuning. Tune only development data; score held-out exactly once at the end.
+- `scripts/make_labeling_template.py`: CSV with system interpretation removed, rendered scan/pose and command trace, `label` (five classes) and `notes`. Two independent labelers.
+- `scripts/score_labels.py`: Cohen's kappa and reconciled labels; flag disagreements for adjudication, never silently resolve them.
+- `scripts/score_interpretation.py`: accuracy, per-class precision/recall/F1, confusion matrix, uncertain rate, accuracy including/excluding abstentions, JSON plus confusion figure. Separate development and held-out results.
+- New frozen/tagged protocol and seeds 3001–3020 for C/D on Step 9 scenarios using memory from real operator recordings.
+- Test split freezing, absence of labels from blind templates, known confusion matrices, and hand-computed kappa. Run the whole pipeline on explicitly synthetic sessions (`synthetic: true`); never report synthetic inputs as human results.
+- **Exit:** tooling/tests and synthetic dry run pass, `docs/HUMAN_STUDY_PROTOCOL.md`, zip, summary. Real human results are supplied later by the owner.
+
+### Step 11: Stress-testing the validation logic
+
+**Read first:** memory adviser, C++ memory layer, `scripts/check_memory_route.py`. Inject at sensor/TF/parameter boundaries without changing production logic.
+
+Perturb pose by 0.1/0.25/0.5 m and 5/15°; mismatch map sessions; drop 10/30/50% of lidar beams; shift obstacles 0.1/0.25/0.5/1.0 m; test age immediately inside/outside expiry. For each level over 20 seeds measure false accept, false reject, abstention, and Step 9 downstream navigation metric. Define applicability ground truth from scenarios, not adviser output.
+
+Sweep radius {0.35,0.55,0.75,1.0} m, three expiry ages, and three geometry thresholds. Plot sensitivity and false accept/reject tables. Recommend defaults only; changing production defaults requires owner approval.
+
+**Exit:** validation precision/recall tables, sensitivity plots, harness tests, `docs/VALIDATION_STRESS.md` with limitations, build/full tests, zip, summary.
+
+### Step 12: Generalization
+
+**Read first:** simulation worlds/maps, warehouse fixtures, memory package.
+
+Add a second warehouse SDF with different rack geometry and aisle widths, matching 5 cm grid, goal and initial-pose fixtures, parallel file layout, and map/environment selection. Repeat Step 9's frozen protocol structure under a new protocol/tag and seeds 4001–4020. Record memories in the new session; test rejection of cross-session advice.
+
+Test conflicting avoid/prefer episodes, 10/50/200/1000 episodes, and long sessions. Measure retrieval p50/p95, conflict correctness, DB growth, and costmap update time; plot scaling. If conflict handling is undefined, document current behavior and propose a minimal rule in `docs/MEMORY_CONFLICTS.md`; implement only after owner approval.
+
+**Exit:** two-map results with matching protocol shape, scaling plot, tests, limitations, zip, summary.
+
+### Step 13: Package, position, and publish
+
+Preserve README structure and honest framing that baseline and validated memory both succeeded in the first study; add Steps 9–12 results only when they exist. Provide owner-pastable GitHub description and topics: `ros2`, `nav2`, `amr`, `learning-from-demonstration`, `episodic-memory`, `warehouse-robotics`, `gazebo`.
+
+Create `CITATION.cff` naming Ashmit Singh (plus owner-listed contributors), repository URL, Apache-2.0, and audited revisions; update README citation accordingly. Tag `v0.2.0` with changelog. GitHub Actions in `ros:jazzy` installs dependencies, builds with colcon, and runs unit tests; exclude Gazebo trials from CI.
+
+Create a 4–6 page technical report in `docs/report/` (LaTeX or Markdown): motivation; related work; recorder/interpreter/retrieval/validation/costmap/arbiter method; available Steps 6/9/10/11/12 results; limitations (simulation, maps, operator count, scripted versus human memory); conclusion.
+
+Verify title, authors, year, identifier before citing: Wang/Xiao/Liu/Warnell/Stone, *APPLI: Adaptive Planner Parameter Learning From Interventions*, ICRA 2021, arXiv:2011.00400; Xiao et al., *APPL: Adaptive Planner Parameter Learning*, arXiv:2105.07620; Peng/Liu/Zhou, *Data-Efficient Learning from Human Interventions for Mobile Robots*, arXiv:2503.04969; *Learning Risk-Aware Costmaps via Inverse Reinforcement Learning for Off-Road Navigation*, arXiv:2302.00134. Omit unverifiable citations and document why.
+
+Learning from human navigation corrections is not new. Position MNEMOS as auditable discrete episodic memory with live validation, expiry, abstention, and intent interpretation layered onto Nav2. Do not claim general novelty for learning from corrections.
+
+If the owner has a differential-drive base, optionally document localization, scan interface, arbiter wiring, and safety changes in `docs/HARDWARE_PORT.md`; do not operate hardware.
+
+**Exit:** clean-checkout CI passes, report renders/builds, citations verified, release notes drafted, zip, summary.
+
+### Definition of done
+
+Steps 8–13 each require passing build/tests and an archive in `outputs/`. Every study needs a frozen tagged protocol and reconciled audit. `docs/PLAN_DEVIATIONS.md` records discrepancies. Frozen earlier artifacts remain unchanged. Every README/report claim has evidence under `results/`.

@@ -1,0 +1,13 @@
+{
+  "kind": "engineering demo ledger reconciliation",
+  "ledger_rows": 3,
+  "capture_records": 3,
+  "all_identifiers_match": true,
+  "all_outcomes_match": true,
+  "trial_identifiers": [
+    "a0a3b780-7612-48b4-99dd-d2a30a05b5bf",
+    "c7cc52f3-5054-48f6-8203-f752ab0e3e37",
+    "1f312d3c-7005-470e-aa1a-84711dbbfc32"
+  ],
+  "ledger_is_local_only": true
+}

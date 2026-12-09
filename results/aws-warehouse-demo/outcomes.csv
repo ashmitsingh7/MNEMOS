@@ -1,0 +1,4 @@
+identifier,configuration,scenario,seed,success,duration_seconds,path_length_meters,interventions,collision_events,collision_observed
+a0a3b780-7612-48b4-99dd-d2a30a05b5bf,D_validated_memory,warehouse_tour_leg_1,8007,True,34.66487419799999,3.8936734883807755,0,0,True
+c7cc52f3-5054-48f6-8203-f752ab0e3e37,D_validated_memory,warehouse_tour_leg_2,8007,True,83.60357815500001,7.917109752090067,0,0,True
+1f312d3c-7005-470e-aa1a-84711dbbfc32,D_validated_memory,warehouse_tour_leg_3,8007,True,39.723098461999996,4.152802163207738,0,0,True

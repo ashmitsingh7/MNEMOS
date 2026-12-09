@@ -4,7 +4,7 @@
 
 MNEMOS is a ROS 2 research platform for a simulated warehouse autonomous mobile robot (AMR). **When a person steers around an obstacle, what should the robot remember the next time it visits that aisle?** MNEMOS records the correction, checks it against the next lidar observation, and can use a validated memory to change the route Nav2 plans.
 
-[Watch the warehouse delivery](#warehouse-delivery) · [See memory change a route](#how-memory-changes-a-route) · [Run it locally](#quickstart) · [Inspect the 320-trial study](#warehouse-study) · [Problem statement](#problem-statement-and-research-scope) · [Data flows](#detailed-data-flow) · [Decisions](#how-decisions-are-made) · [Snapshots](#recorded-snapshots)
+[Watch the updated AMR in the AWS warehouse](#realistic-warehouse-environment) · [Watch the original warehouse delivery](#warehouse-delivery) · [See memory change a route](#how-memory-changes-a-route) · [Run it locally](#quickstart) · [Inspect the 320-trial study](#warehouse-study) · [Problem statement](#problem-statement-and-research-scope) · [Data flows](#detailed-data-flow) · [Decisions](#how-decisions-are-made) · [Snapshots](#recorded-snapshots)
 
 ## Warehouse delivery
 
@@ -265,7 +265,11 @@ python3 scripts/traffic_study.py run results/local/new-traffic-study --domain 96
 
 MNEMOS also runs in a locally bundled [AWS Small Warehouse port for Gazebo Harmonic](docs/REALISTIC_WAREHOUSE.md), with textured racks, cartons, floor markings, bins, and a pallet jack. The original benchmark warehouse remains available.
 
+[![The updated MNEMOS carrier in the AWS warehouse](docs/media/aws-warehouse-carrier.jpg)](docs/media/aws-warehouse-demo.mp4?raw=true)
+
 ![Onboard camera in the AWS warehouse](docs/media/aws-warehouse-onboard.jpg)
+
+**[Watch the narrated AWS warehouse mission · 1 min 45 s · MP4](docs/media/aws-warehouse-demo.mp4?raw=true)** — three successful waypoints with the updated compact carrier, synchronized cameras, live route and adviser readout. The adviser abstains because this new map session has no matching episode. [Video details, captions, and measured outcomes](docs/AWS_WAREHOUSE_DEMO.md) · [Carrier design](docs/AMR_MODEL.md).
 
 Use `--environment aws_warehouse` with the capture or trial runner. The new map uses the separate `aws-warehouse-v1` session. An engineering smoke run reached its goal in **25.43 s**, traveling **3.98 m**, with zero observed contacts. [Launch instructions, provenance, and limitations](docs/REALISTIC_WAREHOUSE.md) · [Measured outcome](results/aws-warehouse-smoke/report.json)
 

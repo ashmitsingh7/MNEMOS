@@ -1,0 +1,55 @@
+1
+00:00:00,420 --> 00:00:07,270
+This is MNEMOS in the AWS warehouse simulation. The mobile robot visits three waypoints in one continuous Gazebo run.
+
+2
+00:00:07,610 --> 00:00:12,544
+This film uses real recorded camera frames and telemetry from seed eight thousand five.
+
+3
+00:00:13,753 --> 00:00:21,102
+The top down map shows the occupancy grid, three requested goals, and the robot’s path. The camera is mounted on the moving robot.
+
+4
+00:00:21,442 --> 00:00:28,246
+Localization combines the saved map, laser scan, and wheel odometry. Nav2 plans and controls the route.
+
+5
+00:00:29,420 --> 00:00:34,377
+First, the robot heads north through the central aisle, past boxes and pallet shelving.
+
+6
+00:00:34,717 --> 00:00:42,926
+The teal line is the live global plan. The amber trail is the recorded pose. The first goal is reached after roughly four meters of odometry.
+
+7
+00:00:44,087 --> 00:00:51,192
+MNEMOS checks episodic memory against live context before changing a route. This is a new map session with no matching episode.
+
+8
+00:00:51,532 --> 00:00:58,405
+The adviser therefore abstains. Its cost bias stays at zero, so the ordinary Nav2 plan remains in control.
+
+9
+00:00:59,587 --> 00:01:06,274
+The second leg traverses the aisle in the opposite direction. Watch the vehicle pass the freight stacks from the overhead camera.
+
+10
+00:01:06,614 --> 00:01:13,452
+The robot continuously replans around observed geometry. This is the longest leg, and it reaches the south waypoint.
+
+11
+00:01:14,670 --> 00:01:18,525
+The final request brings the robot back toward the center of the warehouse.
+
+12
+00:01:18,865 --> 00:01:25,900
+Its onboard camera, wheel speed, estimated map position, and planned path are synchronized to the same simulation clock.
+
+13
+00:01:27,087 --> 00:01:35,724
+All three goals succeeded in this recorded run. The measured total distance is shown on screen, with zero human overrides and zero observed collision events.
+
+14
+00:01:36,064 --> 00:01:44,029
+This is an engineering demonstration in simulation. It does not establish that memory improves navigation; that needs a separate controlled study.

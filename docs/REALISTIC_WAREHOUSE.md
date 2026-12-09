@@ -4,6 +4,8 @@ MNEMOS now supports `aws_warehouse`, a Gazebo Harmonic port of the [AWS RoboMake
 
 ![Live MNEMOS onboard camera in the imported warehouse](media/aws-warehouse-onboard.jpg)
 
+[Watch the updated carrier traverse three warehouse waypoints](AWS_WAREHOUSE_DEMO.md). The narrated engineering run shows its onboard and external cameras, route, and adviser decisions.
+
 ## Selection and provenance
 
 The AWS asset repository was selected because it has a permissive license, a matching occupancy map, and about 12 MB of local models. The alternative [dynamic logistics warehouse](https://github.com/belal-ibrahim/dynamic_logistics_warehouse) includes actors but targets Classic and uses GPL-2.0; its actor integration would require additional porting. [World Collection](https://github.com/mertgulerx/world-collection) offers Harmonic environments, but this integration uses the pinned AWS assets and map for traceable provenance.

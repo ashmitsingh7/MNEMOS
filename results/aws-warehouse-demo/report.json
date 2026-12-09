@@ -1,0 +1,138 @@
+{
+  "kind": "engineering demonstration, not a preregistered study",
+  "environment": "AWS Small Warehouse port, Gazebo Harmonic",
+  "seed": 8007,
+  "map_session_id": "aws-warehouse-v1",
+  "source_revision_at_capture": "187807e2e14c71f19e30d4497e9bf948c8886032",
+  "working_tree_modified_at_capture": true,
+  "memory_source": "no matching episode in this map session",
+  "goals": [
+    {
+      "x": 0.0,
+      "y": 4.0,
+      "yaw": 1.57
+    },
+    {
+      "x": 0.0,
+      "y": -4.0,
+      "yaw": -1.57
+    },
+    {
+      "x": 0.0,
+      "y": 0.0,
+      "yaw": 0.0
+    }
+  ],
+  "trial_records": [
+    {
+      "configuration": "D_validated_memory",
+      "scenario": "warehouse_tour_leg_1",
+      "success": true,
+      "duration_seconds": 34.66487419799999,
+      "path_length_meters": 3.8936734883807755,
+      "interventions": 0,
+      "collision_events": 0,
+      "notes": "goal={'x': 0.0, 'y': 4.0, 'yaw': 1.57}; episodes=none: new map session; no fabricated or cross-map memories; memory_dataset=unannotated;",
+      "seed": 8007,
+      "collision_observed": true,
+      "retrieval_precision": null,
+      "contradiction_abstention_rate": null,
+      "stale_memory_reuse_rate": null,
+      "created_at": 1796832840.0019715,
+      "identifier": "a0a3b780-7612-48b4-99dd-d2a30a05b5bf"
+    },
+    {
+      "configuration": "D_validated_memory",
+      "scenario": "warehouse_tour_leg_2",
+      "success": true,
+      "duration_seconds": 83.60357815500001,
+      "path_length_meters": 7.917109752090067,
+      "interventions": 0,
+      "collision_events": 0,
+      "notes": "goal={'x': 0.0, 'y': -4.0, 'yaw': -1.57}; episodes=none: new map session; no fabricated or cross-map memories; memory_dataset=unannotated;",
+      "seed": 8007,
+      "collision_observed": true,
+      "retrieval_precision": null,
+      "contradiction_abstention_rate": null,
+      "stale_memory_reuse_rate": null,
+      "created_at": 1796832925.1536748,
+      "identifier": "c7cc52f3-5054-48f6-8203-f752ab0e3e37"
+    },
+    {
+      "configuration": "D_validated_memory",
+      "scenario": "warehouse_tour_leg_3",
+      "success": true,
+      "duration_seconds": 39.723098461999996,
+      "path_length_meters": 4.152802163207738,
+      "interventions": 0,
+      "collision_events": 0,
+      "notes": "goal={'x': 0.0, 'y': 0.0, 'yaw': 0.0}; episodes=none: new map session; no fabricated or cross-map memories; memory_dataset=unannotated;",
+      "seed": 8007,
+      "collision_observed": true,
+      "retrieval_precision": null,
+      "contradiction_abstention_rate": null,
+      "stale_memory_reuse_rate": null,
+      "created_at": 1796832966.4180326,
+      "identifier": "1f312d3c-7005-470e-aa1a-84711dbbfc32"
+    }
+  ],
+  "goals_reached": 3,
+  "path_length_meters": 15.96358540367858,
+  "collision_events": 0,
+  "collision_observed": true,
+  "human_overrides": 0,
+  "advice_counts": {
+    "abstain, bias=0.0": 342
+  },
+  "telemetry_counts": {
+    "advice": 342,
+    "scan": 874,
+    "motion": 2567,
+    "pose": 718,
+    "goal_start": 3,
+    "plan": 151,
+    "goal_end": 3
+  },
+  "camera_frame_counts": {
+    "hero": 635,
+    "aisle": 687,
+    "dock": 744,
+    "north": 601,
+    "onboard": 982
+  },
+  "simulation_event_times": {
+    "goal_1_start_sim_s": 1.901,
+    "goal_1_end_sim_s": 20.06,
+    "goal_2_start_sim_s": 20.738,
+    "goal_2_end_sim_s": 63.956,
+    "goal_3_start_sim_s": 64.792,
+    "goal_3_end_sim_s": 85.6
+  },
+  "artifacts": {
+    "video": {
+      "path": "docs/media/aws-warehouse-demo.mp4",
+      "sha256": "1950b08766b6212db991b7de4d0cd1a88c33f7a7e3b81eb48d83eb7bf62459df"
+    },
+    "captions": {
+      "path": "docs/media/aws-warehouse-demo.srt",
+      "sha256": "dcceda073e74ff4520c116e41eb01dd0490822b2956f34f9474d5a03e1bbfd44"
+    },
+    "gazebo_model": {
+      "path": "src/mnemos_simulation/worlds/mnemos_robot.sdf",
+      "sha256": "91c68b10d1ae0532aefc901d01864958af64e7e0d89e63dbc71d3d5545596092"
+    },
+    "rviz_model": {
+      "path": "src/mnemos_robot_description/urdf/mnemos.urdf",
+      "sha256": "2d27c2c77163d957198effd853fec11da19be458600f6a99e592169fd9b27e23"
+    },
+    "map": {
+      "path": "src/mnemos_simulation/maps/aws_warehouse.png",
+      "sha256": "73fe0596f70e5984145284cbe48ff7ab9d8af95c44a6676ff88e77344f8dc574"
+    }
+  },
+  "limitations": [
+    "Simulation only; single engineering run",
+    "No same-map memory episode, so no memory route effect shown",
+    "Collision count is restricted to observed Gazebo contact events"
+  ]
+}

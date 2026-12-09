@@ -54,6 +54,8 @@ def main() -> int:
                         help='Defaults to lab for the archived lab fixture and warehouse otherwise.')
     parser.add_argument('--map-session-id', help='Stable map identity when replaying frozen episodes.')
     parser.add_argument('--map', type=Path, required=True)
+    parser.add_argument('--nav2-params', type=Path,
+                        help='Optional Nav2 profile for an explicitly separate pilot or study.')
     parser.add_argument('--goal', type=Path, required=True)
     parser.add_argument('--database', type=Path, default=Path('results/trials.sqlite3'))
     parser.add_argument('--initial-pose', type=float, nargs=3, metavar=('X', 'Y', 'YAW'))
@@ -76,6 +78,8 @@ def main() -> int:
     args = parser.parse_args()
     if not args.map.is_file() or not args.goal.is_file():
         parser.error('--map and --goal must be existing files')
+    if args.nav2_params and not args.nav2_params.is_file():
+        parser.error('--nav2-params must be an existing file')
     if args.goal_timeout <= 0 or args.startup_timeout <= 0:
         parser.error('timeouts must be positive')
     if not math.isfinite(args.near_miss_threshold) or args.near_miss_threshold <= 0:
@@ -134,6 +138,8 @@ def main() -> int:
     ]
     if args.map_session_id:
         launch_args.append(f'map_session_id:={args.map_session_id}')
+    if args.nav2_params:
+        launch_args.append(f'nav2_params:={args.nav2_params.resolve()}')
     if args.bag_reference:
         launch_args.append(f'bag_reference:={args.bag_reference}')
     launch: subprocess.Popen | None = None

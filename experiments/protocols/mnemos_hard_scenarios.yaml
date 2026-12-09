@@ -3,6 +3,7 @@ status: pilot_design_unfrozen
 platform: simulated differential-drive warehouse AMR
 map_session: warehouse-v1
 map: src/mnemos_simulation/maps/warehouse.yaml
+nav2_params: experiments/fixtures/hard_scenarios/nav2_hard_pilot.yaml
 candidate_scenarios:
   recurring_hazard_aisle:
     fixture: experiments/fixtures/hard_scenarios/recurring_hazard_aisle
@@ -18,7 +19,9 @@ candidate_scenarios:
     primary_metric_after_pilot: null
 pilot:
   configurations: [A_baseline, D_validated_memory]
-  seeds: [9001, 9002, 9003, 9004, 9005]
+  abandoned_design_seeds: [9001, 9002, 9003, 9004, 9005]
+  seeds: [9011, 9012, 9013, 9014, 9015]
+  goal_timeout_seconds: 60
   gate: >-
     Keep a scenario if baseline A has at least one navigation failure or at least
     three of five seeds record a near-miss below 0.30 m body clearance. Also
@@ -34,7 +37,9 @@ scored:
   interval: paired bootstrap 95 percent confidence interval
   effect_size: paired median difference and rank-biserial correlation
   primary_metrics: {} # exactly one per kept scenario before freeze
+  goal_timeout_seconds: 60
 metrics:
+  near_miss_threshold_meters: 0.30
   goal_success: action result
   time_to_goal_seconds: wall-clock action duration
   path_length_meters: wheel odometry

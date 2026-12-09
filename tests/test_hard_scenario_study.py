@@ -1,11 +1,13 @@
 """Pilot gate uses matched seeds and keeps failures rather than hiding them."""
 from pathlib import Path
+import json
 import sys
+import tempfile
 import unittest
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
-from hard_scenario_study import PILOT_SEEDS, pilot_specs, gate_scenario
+from hard_scenario_study import PILOT_SEEDS, pilot_specs, gate_scenario, initialize, verify
 
 
 class PilotDesignTests(unittest.TestCase):
@@ -16,6 +18,19 @@ class PilotDesignTests(unittest.TestCase):
         keys={(s['scenario'],s['configuration'],s['seed']) for s in specs}
         self.assertEqual(len(keys),40)
         self.assertEqual({s['seed'] for s in specs},set(PILOT_SEEDS))
+
+    def test_revised_pilot_records_profile_and_fresh_seeds(self):
+        profile = ROOT/'experiments/fixtures/hard_scenarios/nav2_hard_pilot.yaml'
+        prior = ROOT/'experiments/fixtures/hard_scenarios/scripted_prior.sqlite3'
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary)/'pilot'
+            initialize(output,731,prior,9011,profile,60.)
+            specs, stored_prior, meta = verify(output,731)
+            self.assertEqual({s['seed'] for s in specs},set(range(9011,9016)))
+            self.assertEqual(stored_prior,prior)
+            self.assertEqual(meta['nav2_params_path'],str(profile))
+            self.assertEqual(meta['goal_timeout_seconds'],60.)
+            self.assertEqual(json.loads((output/'manifest.json').read_text()),specs)
 
     def test_failed_baseline_kept_with_null_scan_metric(self):
         a=[dict(seed=seed,success=seed!=9001,minimum_clearance_meters=None,

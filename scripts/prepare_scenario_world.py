@@ -17,12 +17,12 @@ HARD_SCENARIOS = ('recurring_hazard_aisle', 'cost_path_blockage',
 # Center x/y, footprint x/y, height. These are simulated pallets or carts on
 # the original warehouse map. Fixed dimensions and seed jitter are pilot inputs.
 HARD_OBSTACLES = {
-    'recurring_hazard_aisle': ((1.25, 0.32, 0.36, 0.42, 0.50),),
-    'cost_path_blockage': ((1.58, 0.03, 0.55, 0.62, 0.56),),
-    'preferred_longer_corridor': ((1.45, -0.28, 0.38, 0.44, 0.50),
-                                  (2.25, -0.28, 0.38, 0.44, 0.50)),
-    'narrow_aisle': ((1.55, 0.70, 0.38, 0.50, 0.56),
-                     (1.55, -0.70, 0.38, 0.50, 0.56)),
+    'recurring_hazard_aisle': ((1.25, 0.76, 0.36, 0.42, 0.50),),
+    'cost_path_blockage': ((1.58, 0.73, 0.55, 0.62, 0.56),),
+    'preferred_longer_corridor': ((1.45, -0.66, 0.38, 0.44, 0.50),
+                                  (2.25, -0.66, 0.38, 0.44, 0.50)),
+    'narrow_aisle': ((1.55, 0.82, 0.38, 0.50, 0.56),
+                     (1.55, -0.82, 0.38, 0.50, 0.56)),
 }
 
 

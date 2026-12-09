@@ -51,6 +51,7 @@ def generate_launch_description():
             'memory_enabled': AndSubstitution(with_memory_advisor, enable_memory_validation),
             'map_session_id': LaunchConfiguration('map_session_id'),
             'map': map_path, 'use_sim_time': use_sim_time, 'with_simulation': 'false',
+            'nav2_params': LaunchConfiguration('nav2_params'),
         }.items(),
     )
     return LaunchDescription([
@@ -61,6 +62,7 @@ def generate_launch_description():
         DeclareLaunchArgument('with_navigation', default_value='false'),
         DeclareLaunchArgument('map', default_value=str(simulation_share / 'maps' / 'warehouse.yaml'),
                               description='Saved map YAML, required when with_navigation:=true.'),
+        DeclareLaunchArgument('nav2_params', default_value=str(bringup_share / 'config' / 'nav2_params.yaml')),
         DeclareLaunchArgument('map_session_id', default_value=IfElseSubstitution(
             LaunchConfiguration('with_navigation'), map_path, 'default')),
         DeclareLaunchArgument('with_intervention_recorder', default_value='true'),

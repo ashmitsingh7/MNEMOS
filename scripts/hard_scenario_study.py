@@ -26,6 +26,8 @@ INPUTS = (ROOT / 'experiments/protocols/mnemos_hard_scenarios.yaml',
           ROOT / 'scripts/prepare_scenario_world.py',
           ROOT / 'scripts/run_seeded_trial.py',
           ROOT / 'scripts/run_nav2_goals.py',
+          ROOT / 'src/mnemos_bringup/launch/full_system.launch.py',
+          ROOT / 'src/mnemos_bringup/launch/navigation.launch.py',
           ROOT / 'src/mnemos_evaluation/mnemos_evaluation/navigation_metrics.py',
           ROOT / 'src/mnemos_evaluation/mnemos_evaluation/ledger.py')
 
@@ -34,9 +36,10 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def pilot_specs(order_seed: int) -> list[dict]:
+def pilot_specs(order_seed: int, seed_start: int = 9001) -> list[dict]:
     specs = [dict(configuration=config, scenario=scenario, seed=seed)
-             for scenario in HARD_SCENARIOS for seed in PILOT_SEEDS for config in PILOT_CONFIGS]
+             for scenario in HARD_SCENARIOS for seed in range(seed_start, seed_start + 5)
+             for config in PILOT_CONFIGS]
     random.Random(order_seed).shuffle(specs)
     return specs
 
@@ -53,23 +56,34 @@ def rows(database: Path) -> list[dict]:
         return [dict(row) for row in connection.execute('SELECT * FROM trials')]
 
 
-def initialize(output: Path, order_seed: int, prior: Path) -> None:
+def initialize(output: Path, order_seed: int, prior: Path,
+               seed_start: int = 9001, nav2_params: Path | None = None,
+               goal_timeout: float = 90.) -> None:
     if output.exists():
         raise ValueError('pilot output must be a fresh directory')
     if not prior.is_file():
         raise ValueError(f'prior episode database missing: {prior}')
+    if seed_start < 9001 or goal_timeout <= 0 or (nav2_params and not nav2_params.is_file()):
+        raise ValueError('invalid pilot seed range, timeout, or Nav2 profile')
+    if nav2_params:
+        nav2_params = nav2_params.resolve()
+        if not nav2_params.is_relative_to(ROOT):
+            raise ValueError('pilot Nav2 profile must be inside the repository')
     output.mkdir(parents=True)
-    meta = dict(kind='unscored_step9_pilot', order_seed=order_seed,
+    inputs = (*INPUTS, *((nav2_params,) if nav2_params else ()))
+    meta = dict(kind='unscored_step9_pilot', order_seed=order_seed, seed_start=seed_start,
                 git_revision=subprocess.check_output(['git', '-C', ROOT, 'rev-parse', 'HEAD'], text=True).strip(),
-                input_hashes={str(p.relative_to(ROOT)): sha256(p) for p in INPUTS},
+                input_hashes={str(p.relative_to(ROOT)): sha256(p) for p in inputs},
                 prior_path=str(prior.resolve()), prior_sha256=sha256(prior),
+                nav2_params_path=str(nav2_params.resolve()) if nav2_params else None,
+                goal_timeout_seconds=goal_timeout,
                 memory_source='scripted commissioning episode; not human sourced',
                 map_session_id='warehouse-v1', simulations_only=True)
     (output / 'metadata.json').write_text(json.dumps(meta, indent=2) + '\n')
-    (output / 'manifest.json').write_text(json.dumps(pilot_specs(order_seed), indent=2) + '\n')
+    (output / 'manifest.json').write_text(json.dumps(pilot_specs(order_seed,seed_start), indent=2) + '\n')
 
 
-def verify(output: Path, order_seed: int) -> tuple[list[dict], Path]:
+def verify(output: Path, order_seed: int) -> tuple[list[dict], Path, dict]:
     meta = json.loads((output / 'metadata.json').read_text())
     if meta['order_seed'] != order_seed or meta['kind'] != 'unscored_step9_pilot':
         raise ValueError('pilot seed or kind changed')
@@ -79,13 +93,13 @@ def verify(output: Path, order_seed: int) -> tuple[list[dict], Path]:
     if not prior.is_file() or sha256(prior) != meta['prior_sha256']:
         raise ValueError('commissioning prior changed')
     specs = json.loads((output / 'manifest.json').read_text())
-    if specs != pilot_specs(order_seed):
+    if specs != pilot_specs(order_seed,meta.get('seed_start',9001)):
         raise ValueError('pilot manifest changed')
-    return specs, prior
+    return specs, prior, meta
 
 
 def run(output: Path, order_seed: int, domain: int) -> None:
-    specs, prior = verify(output, order_seed)
+    specs, prior, meta = verify(output, order_seed)
     ledger = TrialLedger(output / 'trials.sqlite3')
     known = {key(row) for row in rows(output / 'trials.sqlite3')}
     for index, spec in enumerate(specs, 1):
@@ -109,7 +123,10 @@ def run(output: Path, order_seed: int, domain: int) -> None:
                    '--map', str(ROOT / 'src/mnemos_simulation/maps/warehouse.yaml'),
                    '--goal', str(fixture / 'goal.json'), '--initial-pose', '0', '0', '0',
                    '--database', str(attempt / 'outcome.sqlite3'),
-                   '--near-miss-threshold', '0.30', '--goal-timeout', '90']
+                   '--near-miss-threshold', '0.30', '--goal-timeout',
+                   str(meta.get('goal_timeout_seconds',90.))]
+            if meta.get('nav2_params_path'):
+                cmd += ['--nav2-params',meta['nav2_params_path']]
             if spec['configuration'] == 'D_validated_memory':
                 cmd += ['--prior-episodes-db', str(prior)]
             env = dict(os.environ, ROS_DOMAIN_ID=str(domain), GZ_PARTITION=f'pilot-{uuid4()}',
@@ -163,7 +180,7 @@ def gate_scenario(a: list[dict], d: list[dict]) -> dict:
 
 
 def audit(output: Path, order_seed: int) -> dict:
-    specs, _ = verify(output, order_seed)
+    specs, _, _ = verify(output, order_seed)
     ledger = rows(output / 'trials.sqlite3')
     measured = {key(row): row for row in ledger}
     if len(measured) != len(ledger):
@@ -210,14 +227,18 @@ def main() -> int:
     parser.add_argument('--seed', type=int, required=True, help='Pilot trial-order seed; simulator seeds are 9001-9005.')
     parser.add_argument('--domain', type=int, default=105)
     parser.add_argument('--prior', type=Path, default=ROOT/'results/local/warehouse-step6/inputs/prior.sqlite3')
+    parser.add_argument('--seed-start',type=int,default=9001,
+                        help='Pilot simulator seeds start here; second design uses 9011.')
+    parser.add_argument('--nav2-params',type=Path)
+    parser.add_argument('--goal-timeout',type=float,default=90.)
     args=parser.parse_args()
     output=args.output.resolve()
     if args.action=='pilot':
-        initialize(output,args.seed,args.prior)
+        initialize(output,args.seed,args.prior,args.seed_start,args.nav2_params,args.goal_timeout)
         run(output,args.seed,args.domain)
     elif args.action=='resume':run(output,args.seed,args.domain)
     elif args.action=='status':
-        specs,_=verify(output,args.seed)
+        specs,_,_=verify(output,args.seed)
         print(json.dumps({'planned':len(specs),'measured':len(rows(output/'trials.sqlite3'))},indent=2))
     else:print(json.dumps(report(output,args.seed),indent=2))
     return 0

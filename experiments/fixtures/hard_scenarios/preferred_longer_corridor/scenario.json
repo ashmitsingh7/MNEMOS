@@ -1,0 +1,8 @@
+{
+  "name": "preferred_longer_corridor",
+  "environment": "warehouse",
+  "map_session_id": "warehouse-v1",
+  "intended_correction": "prefer",
+  "description": "A longer upper-side corridor avoids two freight stacks.",
+  "placement_jitter_m": 0.04
+}

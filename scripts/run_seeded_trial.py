@@ -16,7 +16,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'experiments/runners'))
 from ablation_runner import LAUNCH_PROFILES, SCENARIOS
-from prepare_scenario_world import TRAFFIC_SCENARIOS
+from prepare_scenario_world import TRAFFIC_SCENARIOS, HARD_SCENARIOS
 
 
 def terminate_group(process: subprocess.Popen) -> None:
@@ -48,7 +48,7 @@ def terminate_group(process: subprocess.Popen) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--configuration', choices=tuple(LAUNCH_PROFILES), required=True)
-    parser.add_argument('--scenario', choices=(*SCENARIOS, *TRAFFIC_SCENARIOS), required=True)
+    parser.add_argument('--scenario', choices=(*SCENARIOS, *TRAFFIC_SCENARIOS, *HARD_SCENARIOS), required=True)
     parser.add_argument('--seed', type=int, required=True)
     parser.add_argument('--environment', choices=('lab', 'warehouse', 'aws_warehouse'),
                         help='Defaults to lab for the archived lab fixture and warehouse otherwise.')
@@ -58,6 +58,7 @@ def main() -> int:
     parser.add_argument('--database', type=Path, default=Path('results/trials.sqlite3'))
     parser.add_argument('--initial-pose', type=float, nargs=3, metavar=('X', 'Y', 'YAW'))
     parser.add_argument('--goal-timeout', type=float, default=120.0)
+    parser.add_argument('--near-miss-threshold', type=float, default=0.30)
     parser.add_argument('--startup-timeout', type=float, default=90.0)
     parser.add_argument('--headless', action='store_true', help='Run Gazebo without its GUI.')
     parser.add_argument('--bag-reference', help='Recording identifier saved with each new episode.')
@@ -77,6 +78,8 @@ def main() -> int:
         parser.error('--map and --goal must be existing files')
     if args.goal_timeout <= 0 or args.startup_timeout <= 0:
         parser.error('timeouts must be positive')
+    if not math.isfinite(args.near_miss_threshold) or args.near_miss_threshold <= 0:
+        parser.error('--near-miss-threshold must be finite and positive')
     if args.seed < 0:
         parser.error('--seed must be non-negative')
     if args.prior_episodes_db and not args.prior_episodes_db.is_file():
@@ -117,6 +120,7 @@ def main() -> int:
         '--scenario', args.scenario, '--goal-x', str(goal_x), '--goal-y', str(goal_y),
         '--output', str(scenario_world), '--environment', args.environment or (
             'lab' if args.map.resolve() == ROOT / 'experiments/fixtures/startup/lab.yaml' else 'warehouse'),
+        '--seed', str(args.seed),
         '--cart-height', str(args.traffic_cart_height),
     ]
     subprocess.run(prepare_command, check=True)
@@ -170,6 +174,7 @@ def main() -> int:
                 '--goal', str(args.goal.resolve()), '--database', str(args.database.resolve()),
                 '--configuration', args.configuration, '--scenario', args.scenario,
                 '--seed', str(args.seed), '--goal-timeout', str(args.goal_timeout),
+                '--near-miss-threshold', str(args.near_miss_threshold),
                 '--episode-source', (str(args.prior_episodes_db.resolve())
                                      if args.prior_episodes_db else 'empty_trial_database'),
             ]

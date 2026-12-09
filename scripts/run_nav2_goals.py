@@ -17,18 +17,21 @@ import time
 import rclpy
 from geometry_msgs.msg import PoseWithCovarianceStamped, PoseStamped
 from nav2_msgs.action import NavigateToPose
-from nav_msgs.msg import Odometry
+from nav2_msgs.msg import BehaviorTreeLog
+from nav_msgs.msg import Odometry, Path as NavigationPath
+from sensor_msgs.msg import LaserScan
 from ros_gz_interfaces.msg import Contacts
 from lifecycle_msgs.srv import GetState
 from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.parameter import Parameter
-from rclpy.qos import QoSProfile, DurabilityPolicy
+from rclpy.qos import QoSProfile, DurabilityPolicy, qos_profile_sensor_data
 from std_msgs.msg import String
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'src/mnemos_evaluation'))
 from mnemos_evaluation.ledger import TrialLedger, TrialRecord
+from mnemos_evaluation.navigation_metrics import NavigationMetrics
 
 
 def yaw_quaternion(yaw: float) -> tuple[float, float, float, float]:
@@ -36,7 +39,7 @@ def yaw_quaternion(yaw: float) -> tuple[float, float, float, float]:
 
 
 class GoalRunner(Node):
-    def __init__(self, ledger: TrialLedger) -> None:
+    def __init__(self, ledger: TrialLedger, near_miss_threshold: float = 0.30) -> None:
         super().__init__('mnemos_scripted_goal_runner',
                          parameter_overrides=[Parameter('use_sim_time', value=True)])
         self.ledger = ledger
@@ -48,8 +51,13 @@ class GoalRunner(Node):
         self.contact_events = 0
         self.contact_last_seen: dict[tuple[str, str], float] = {}
         self.contacts_observed = False
+        self.metrics = NavigationMetrics(near_miss_threshold)
+        self.measuring = False
         self.create_subscription(Odometry, '/odom', self._odom, 20)
         self.create_subscription(Contacts, '/mnemos/contact', self._contacts, 20)
+        self.create_subscription(LaserScan, '/scan', self._scan, qos_profile_sensor_data)
+        self.create_subscription(NavigationPath, '/plan', self._plan, 10)
+        self.create_subscription(BehaviorTreeLog, '/behavior_tree_log', self._behavior_log, 10)
         self.create_subscription(String, '/mnemos/command_arbitration', self._arbitration, 20)
         self.initial_pose_pub = self.create_publisher(PoseWithCovarianceStamped, '/initialpose', 1)
         self.localized = False
@@ -59,6 +67,19 @@ class GoalRunner(Node):
 
     def _amcl(self, msg: PoseWithCovarianceStamped) -> None:
         self.localized = msg.header.frame_id == 'map'
+
+    def _scan(self, msg: LaserScan) -> None:
+        if self.measuring:
+            self.metrics.observe_scan(msg.ranges, msg.angle_min, msg.angle_increment,
+                                      msg.range_min, msg.range_max)
+
+    def _plan(self, msg: NavigationPath) -> None:
+        if self.measuring:
+            self.metrics.observe_plan(len(msg.poses))
+
+    def _behavior_log(self, msg: BehaviorTreeLog) -> None:
+        if self.measuring:
+            self.metrics.observe_behavior_changes(msg.event_log)
 
     def wait_for_navigation(self, initial_pose, timeout: float = 45.0) -> None:
         deadline = time.monotonic() + timeout
@@ -147,6 +168,7 @@ class GoalRunner(Node):
             self.contact_events = 0
             self.contact_last_seen.clear()
             self.contacts_observed = False
+            self.metrics.reset()
             msg = NavigateToPose.Goal()
             msg.pose = PoseStamped()
             msg.pose.header.frame_id = 'map'
@@ -156,6 +178,7 @@ class GoalRunner(Node):
             yaw = float(goal.get('yaw', 0.0))
             _, _, msg.pose.pose.orientation.z, msg.pose.pose.orientation.w = yaw_quaternion(yaw)
             started = time.monotonic()
+            self.measuring = True
             send_future = self.client.send_goal_async(msg)
             rclpy.spin_until_future_complete(self, send_future, timeout_sec=10.0)
             if not send_future.done():
@@ -175,6 +198,7 @@ class GoalRunner(Node):
                 note = f'Nav2 action status={result.status}'
         except Exception as exc:  # Keep failed attempts in the ledger.
             note = str(exc)
+        self.measuring = False
         return TrialRecord(
             configuration=configuration, scenario=scenario, success=success,
             duration_seconds=time.monotonic() - started,
@@ -182,7 +206,12 @@ class GoalRunner(Node):
             collision_events=self.contact_events if collision_count is None else collision_count,
             notes=(f"goal={goal}; episodes={episode_source}; "
                    f"memory_dataset={memory_metrics_source or 'unannotated'}; {note}").strip(), seed=seed,
-            collision_observed=self.contacts_observed or collision_count is not None, **memory_metrics)
+            collision_observed=self.contacts_observed or collision_count is not None,
+            minimum_clearance_meters=self.metrics.minimum_clearance_meters,
+            near_miss_count=self.metrics.near_miss_count,
+            replan_count=self.metrics.replan_count,
+            recovery_behavior_count=self.metrics.recovery_behavior_count,
+            **memory_metrics)
 
 
 def main() -> int:
@@ -194,6 +223,8 @@ def main() -> int:
     parser.add_argument('--scenario', required=True)
     parser.add_argument('--seed', type=int, required=True)
     parser.add_argument('--goal-timeout', type=float, default=120.0)
+    parser.add_argument('--near-miss-threshold', type=float, default=0.30,
+                        help='Robot body clearance threshold in meters; near-miss entries use 5 cm hysteresis.')
     parser.add_argument('--collision-count', type=int,
                         help='Observed collision count; omit when collision sensing is unavailable.')
     parser.add_argument('--initial-pose', type=float, nargs=3, metavar=('X', 'Y', 'YAW'))
@@ -216,6 +247,8 @@ def main() -> int:
         parser.error('--collision-count cannot be negative')
     if args.goal_timeout <= 0:
         parser.error('--goal-timeout must be positive')
+    if not math.isfinite(args.near_miss_threshold) or args.near_miss_threshold <= 0:
+        parser.error('--near-miss-threshold must be finite and positive')
     if args.seed < 0:
         parser.error('--seed must be non-negative')
     if args.initial_pose and any(not math.isfinite(value) for value in args.initial_pose):
@@ -242,7 +275,7 @@ def main() -> int:
             parser.error('memory metric annotations must be finite numbers or null')
 
     rclpy.init()
-    node = GoalRunner(TrialLedger(args.database))
+    node = GoalRunner(TrialLedger(args.database), args.near_miss_threshold)
     try:
         record = node.run_goal(goal, configuration=args.configuration, scenario=args.scenario,
                                seed=args.seed, timeout=args.goal_timeout,

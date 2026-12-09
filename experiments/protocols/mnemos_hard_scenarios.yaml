@@ -1,0 +1,50 @@
+name: MNEMOS hard warehouse scenarios
+status: pilot_design_unfrozen
+platform: simulated differential-drive warehouse AMR
+map_session: warehouse-v1
+map: src/mnemos_simulation/maps/warehouse.yaml
+candidate_scenarios:
+  recurring_hazard_aisle:
+    fixture: experiments/fixtures/hard_scenarios/recurring_hazard_aisle
+    primary_metric_after_pilot: null
+  cost_path_blockage:
+    fixture: experiments/fixtures/hard_scenarios/cost_path_blockage
+    primary_metric_after_pilot: null
+  preferred_longer_corridor:
+    fixture: experiments/fixtures/hard_scenarios/preferred_longer_corridor
+    primary_metric_after_pilot: null
+  narrow_aisle:
+    fixture: experiments/fixtures/hard_scenarios/narrow_aisle
+    primary_metric_after_pilot: null
+pilot:
+  configurations: [A_baseline, D_validated_memory]
+  seeds: [9001, 9002, 9003, 9004, 9005]
+  gate: >-
+    Keep a scenario if baseline A has at least one navigation failure or at least
+    three of five seeds record a near-miss below 0.30 m body clearance. Also
+    retain one if D improves A on a metric in at least three paired seeds and
+    the median paired margin is at least 0.05 m clearance, 0.20 m path length,
+    or 2.0 seconds duration. Record every keep/drop decision.
+  results_are_not_scored: true
+scored:
+  configurations: [A_baseline, B_interpretation, C_episodic_memory, D_validated_memory]
+  seeds: [2001, 2020] # inclusive; reserved until protocol commit/tag
+  protocol_tag: step9-protocol-frozen
+  paired_test: Wilcoxon signed-rank
+  interval: paired bootstrap 95 percent confidence interval
+  effect_size: paired median difference and rank-biserial correlation
+  primary_metrics: {} # exactly one per kept scenario before freeze
+metrics:
+  goal_success: action result
+  time_to_goal_seconds: wall-clock action duration
+  path_length_meters: wheel odometry
+  minimum_clearance_meters: raw lidar range minus body ray boundary, clipped at zero
+  near_miss_count: clearance below 0.30 m, 0.05 m exit hysteresis
+  replan_count: nonempty global plans after the first
+  recovery_behavior_count: Nav2 behavior-tree recovery RUNNING transitions
+  collision_events: Gazebo contacts; keep collision_observed caveat
+memory:
+  source: scripted commissioning episode from the original warehouse session
+  human_sourced: false
+  prior_path: results/local/warehouse-step6/inputs/prior.sqlite3
+scope: simulation only, one warehouse map

@@ -22,6 +22,10 @@ class TrialRecord:
     retrieval_precision: float | None = None
     contradiction_abstention_rate: float | None = None
     stale_memory_reuse_rate: float | None = None
+    minimum_clearance_meters: float | None = None
+    near_miss_count: int | None = None
+    replan_count: int | None = None
+    recovery_behavior_count: int | None = None
     created_at: float = field(default_factory=time)
     identifier: str = field(default_factory=lambda: str(uuid4()))
 
@@ -41,7 +45,9 @@ class TrialLedger:
                 interventions INTEGER NOT NULL, collision_events INTEGER NOT NULL, notes TEXT NOT NULL,
                 collision_observed INTEGER NOT NULL DEFAULT 1,
                 seed INTEGER, retrieval_precision REAL,
-                contradiction_abstention_rate REAL, stale_memory_reuse_rate REAL)''')
+                contradiction_abstention_rate REAL, stale_memory_reuse_rate REAL,
+                minimum_clearance_meters REAL, near_miss_count INTEGER,
+                replan_count INTEGER, recovery_behavior_count INTEGER)''')
             columns = {row[1] for row in connection.execute('PRAGMA table_info(trials)')}
             if 'collision_observed' not in columns:
                 connection.execute('ALTER TABLE trials ADD COLUMN collision_observed INTEGER NOT NULL DEFAULT 1')
@@ -51,6 +57,11 @@ class TrialLedger:
                          'stale_memory_reuse_rate'):
                 if name not in columns:
                     connection.execute(f'ALTER TABLE trials ADD COLUMN {name} REAL')
+            for name, kind in (('minimum_clearance_meters', 'REAL'),
+                               ('near_miss_count', 'INTEGER'), ('replan_count', 'INTEGER'),
+                               ('recovery_behavior_count', 'INTEGER')):
+                if name not in columns:
+                    connection.execute(f'ALTER TABLE trials ADD COLUMN {name} {kind}')
 
     def _connect(self) -> sqlite3.Connection:
         connection = sqlite3.connect(self.database)
@@ -73,6 +84,13 @@ class TrialLedger:
             value = getattr(trial, name)
             if value is not None and (not isfinite(value) or not 0.0 <= value <= 1.0):
                 raise ValueError(f'{name} must be between zero and one when provided')
+        if (trial.minimum_clearance_meters is not None and
+                (not isfinite(trial.minimum_clearance_meters) or trial.minimum_clearance_meters < 0)):
+            raise ValueError('minimum_clearance_meters must be finite and non-negative')
+        for name in ('near_miss_count', 'replan_count', 'recovery_behavior_count'):
+            value = getattr(trial, name)
+            if value is not None and (not isinstance(value, int) or value < 0):
+                raise ValueError(f'{name} must be a non-negative integer')
         with self._connect() as connection:
             if trial.seed is not None:
                 duplicate = connection.execute(
@@ -83,10 +101,12 @@ class TrialLedger:
             connection.execute('''INSERT INTO trials (
                 identifier,created_at,configuration,scenario,success,duration_seconds,
                 path_length_meters,interventions,collision_events,notes,collision_observed,seed,
-                retrieval_precision,contradiction_abstention_rate,stale_memory_reuse_rate) VALUES (
+                retrieval_precision,contradiction_abstention_rate,stale_memory_reuse_rate,
+                minimum_clearance_meters,near_miss_count,replan_count,recovery_behavior_count) VALUES (
                 :identifier,:created_at,:configuration,:scenario,:success,:duration_seconds,
                 :path_length_meters,:interventions,:collision_events,:notes,:collision_observed,:seed,
-                :retrieval_precision,:contradiction_abstention_rate,:stale_memory_reuse_rate)''',
+                :retrieval_precision,:contradiction_abstention_rate,:stale_memory_reuse_rate,
+                :minimum_clearance_meters,:near_miss_count,:replan_count,:recovery_behavior_count)''',
                                {**asdict(trial), 'success': int(trial.success),
                                 'collision_observed': int(trial.collision_observed)})
 
@@ -131,6 +151,10 @@ class TrialLedger:
             'success': 'success', 'duration_seconds': 'duration_seconds',
             'path_length_meters': 'path_length_meters', 'interventions': 'interventions',
             'collision_events': 'collision_events',
+            'minimum_clearance_meters': 'minimum_clearance_meters',
+            'near_miss_count': 'near_miss_count',
+            'replan_count': 'replan_count',
+            'recovery_behavior_count': 'recovery_behavior_count',
             'retrieval_precision': 'retrieval_precision',
             'contradiction_abstention_rate': 'contradiction_abstention_rate',
             'stale_memory_reuse_rate': 'stale_memory_reuse_rate',
@@ -140,7 +164,8 @@ class TrialLedger:
         if metric == 'collision_events':
             observed_filter = ' AND collision_observed=1'
         elif metric in ('retrieval_precision', 'contradiction_abstention_rate',
-                        'stale_memory_reuse_rate'):
+                        'stale_memory_reuse_rate', 'minimum_clearance_meters',
+                        'near_miss_count', 'replan_count', 'recovery_behavior_count'):
             observed_filter = f' AND {columns[metric]} IS NOT NULL'
         else:
             observed_filter = ''

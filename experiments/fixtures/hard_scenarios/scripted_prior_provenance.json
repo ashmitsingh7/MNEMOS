@@ -1,0 +1,19 @@
+{
+  "source_study_revision": "7450120187b1441aa4caf7c30b76605644addeb3",
+  "source_protocol": "experiments/protocols/mnemos_ablation.yaml",
+  "source_input_device": "scripted",
+  "source_bag_sha256": "01830bd2bdff427dd364e4d0628f0926d7039304ad676b497228b32608bba821",
+  "episodes": [
+    {
+      "bag_reference": "c69ea68f-b81f-4761-8c50-52eff42b9d86",
+      "identifier": "68267088-032b-4d7d-a05f-80b82a8196ea",
+      "kind": "avoid",
+      "map_session_id": "warehouse-v1",
+      "map_x": 0.6347719262596612,
+      "map_y": -0.22009177286433862
+    }
+  ],
+  "sha256": "cb643d740dfb77f8c8801b081466b023c6146ba31726e3484a19cb370c0847cc",
+  "human_sourced": false,
+  "frozen_source_unchanged": true
+}

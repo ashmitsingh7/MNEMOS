@@ -1,0 +1,8 @@
+{
+  "name": "cost_path_blockage",
+  "environment": "warehouse",
+  "map_session_id": "warehouse-v1",
+  "intended_correction": "avoid",
+  "description": "A movable freight stack obstructs the default central path.",
+  "placement_jitter_m": 0.04
+}

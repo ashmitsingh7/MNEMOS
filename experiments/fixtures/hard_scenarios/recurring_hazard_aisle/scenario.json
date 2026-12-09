@@ -1,0 +1,8 @@
+{
+  "name": "recurring_hazard_aisle",
+  "environment": "warehouse",
+  "map_session_id": "warehouse-v1",
+  "intended_correction": "avoid",
+  "description": "A pallet-jack parking zone recurs beside the shortest route.",
+  "placement_jitter_m": 0.04
+}

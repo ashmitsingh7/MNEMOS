@@ -44,6 +44,10 @@ def frozen_protocol() -> dict:
         raise ValueError('exactly one supported primary metric is required per kept scenario')
     if tuple(protocol['scored']['configurations']) != CONFIGS or protocol['scored']['seeds'] != [2001, 2020]:
         raise ValueError('scored configurations or seed range changed')
+    if not (ROOT / protocol['nav2_params']).is_file():
+        raise ValueError('frozen Nav2 profile is missing')
+    if protocol['metrics']['near_miss_threshold_meters'] <= 0 or protocol['scored']['goal_timeout_seconds'] <= 0:
+        raise ValueError('frozen metric threshold and goal timeout must be positive')
     return protocol
 
 
@@ -212,7 +216,7 @@ def summarize(output: Path, order_seed: int) -> dict:
         analyses[scenario]={'primary_metric':metric,'matched_seeds':pair_seeds,
                             **primary}
     summary={'kind':'scored_step9_report','scope':'simulation only, one warehouse map',
-             'protocol_revision':subprocess.check_output(['git','-C',ROOT,'rev-parse','HEAD'],text=True).strip(),
+             'protocol_revision':frozen_revision(),
              'audit':checked,'primary_analyses':analyses,
              'all_paired_metrics_exploratory_except_primary':all_metric_analyses,
              'outcomes':[{k:r[k] for k in ('configuration','scenario','seed','success','duration_seconds',

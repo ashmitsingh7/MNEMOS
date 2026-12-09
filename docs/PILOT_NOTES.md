@@ -4,6 +4,8 @@
 
 The candidate fixtures and deterministic obstacle jitter are in [`experiments/fixtures/hard_scenarios/`](../experiments/fixtures/hard_scenarios/) and [`prepare_scenario_world.py`](../scripts/prepare_scenario_world.py). The draft [protocol](../experiments/protocols/mnemos_hard_scenarios.yaml) sets a 0.30 m body-clearance near-miss threshold and a 0.05 m exit hysteresis. A candidate passes the preregistration gate if A fails at least once, has near misses on at least three seeds, or D improves a paired efficiency/clearance metric on at least three seeds by the declared median margin. The primary metric for each kept scenario will be named only after all pilot pairs are audited, before the scored protocol is committed and tagged.
 
+The `preferred_longer_corridor` candidate expresses a corridor preference indirectly with an `avoid` episode near the undesired side. The current Nav2 layer ignores negative `prefer` advice, so this pilot cannot establish efficacy for a direct `prefer` memory. That construct limit will factor into the keep/drop decision and any later claim.
+
 | Candidate | Intended stress | Keep/drop |
 | --- | --- | --- |
 | Recurring hazard aisle | Repeated parked freight beside the shortest aisle route | Pending full pilot |

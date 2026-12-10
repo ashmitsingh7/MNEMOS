@@ -4,7 +4,21 @@
 
 MNEMOS is a ROS 2 research platform for a simulated warehouse autonomous mobile robot (AMR). **When a person steers around an obstacle, what should the robot remember the next time it visits that aisle?** MNEMOS records the correction, checks it against the next lidar observation, and can use a validated memory to change the route Nav2 plans.
 
-[Watch the updated AMR in the AWS warehouse](#realistic-warehouse-environment) · [Watch the original warehouse delivery](#warehouse-delivery) · [See memory change a route](#how-memory-changes-a-route) · [Run it locally](#quickstart) · [Inspect the 320-trial study](#warehouse-study) · [Problem statement](#problem-statement-and-research-scope) · [Data flows](#detailed-data-flow) · [Decisions](#how-decisions-are-made) · [Snapshots](#recorded-snapshots)
+[Current status](#current-project-status) · [Watch the updated AMR in the AWS warehouse](#realistic-warehouse-environment) · [Watch the original warehouse delivery](#warehouse-delivery) · [See memory change a route](#how-memory-changes-a-route) · [Run it locally](#quickstart) · [Inspect the studies](#evidence-and-remaining-limits) · [Data flows](#detailed-data-flow) · [Decisions](#how-decisions-are-made)
+
+## Current project status
+
+MNEMOS is a **simulation research platform**, not a validated physical warehouse robot. As of 10 December 2026, the implementation and evaluation stand here:
+
+| Work | Current state | Evidence or next gate |
+| --- | --- | --- |
+| Core AMR, localization, Nav2, intervention memory, and command arbitration | Implemented | [Architecture](#architecture), [controlled memory-route check](#how-memory-changes-a-route), and [320-trial warehouse study](#warehouse-study) |
+| Lidar operator console (Step 8) | Implemented; synthetic UI-to-recorder smoke check passed | [Controls and limits](docs/OPERATOR_CONSOLE.md), [smoke record](results/step8-console/smoke.json) |
+| Hard-scenario pilot (Step 9) | Complete: 40/40 trial outcomes audited; three scenarios retained | [Pilot decisions](docs/PILOT_NOTES.md), [pilot audit](results/hard-scenarios-pilot/audit.json), [frozen protocol](experiments/protocols/mnemos_hard_scenarios.yaml) |
+| Hard-scenario scored comparison (Step 9) | **Running:** 240 planned A–D trials on seeds 2001–2020; no scored finding yet | Protocol frozen at [`step9-protocol-frozen`](https://github.com/ashmitsingh7/MNEMOS/tree/step9-protocol-frozen); report and reconciled results will follow |
+| Human-labeled interpretation study, validation stress tests, two-map generalization, and release packaging (Steps 10–13) | Remaining | [Execution plan](plan.md#steps-8-13) |
+
+The AWS warehouse port is a separate engineering demonstration. It does not yet satisfy the two-map generalization study. The current full build completes 10 ROS packages, and the unit suite passes **102 tests**. Human-labeled interpretation accuracy remains unmeasured.
 
 ## Warehouse delivery
 
@@ -54,9 +68,11 @@ flowchart LR
     Sensors["Lidar and wheel odometry"] --> Localize["AMCL localization"]
     Localize --> Nav["Nav2 planner and controller"]
     Nav --> Arbiter["Command arbiter"]
-    Human["Operator override"] --> Arbiter
+    Sensors --> Console["Lidar operator console"]
+    Operator["Human drive keys"] --> Console
+    Console --> Arbiter
     Arbiter --> Wheels["AMR drive"]
-    Human --> Recorder["Intervention recorder"]
+    Console --> Recorder["Intervention recorder"]
     Nav --> Recorder
     Sensors --> Recorder
     Recorder --> Store[("SQLite episodes")]
@@ -79,7 +95,7 @@ Warehouse layouts change as carts, people, and freight move through aisles. A co
 
 The research question is: **can spatially anchored, validated episodic memory improve navigation decisions without reusing contradictory or outdated experience?** The implemented pipeline captures explicit overrides, interprets them, stores episodes, retrieves relevant candidates, validates current context, and emits bounded spatial advice. Navigation remains executable when the adviser abstains.
 
-The current evidence covers simulation, deterministic memory checks, a 320-trial warehouse ablation, and a separate 24-trial coordinated-traffic matrix. Human-labeled held-out correction accuracy remains unmeasured. These results do not establish physical robot reliability or a general improvement over baseline: baseline and validated memory both reached 80/80 goals in the frozen warehouse study.
+The completed evidence covers simulation, deterministic memory checks, a 320-trial warehouse ablation, a separate 24-trial coordinated-traffic matrix, an operator-console integration check, and an audited 40-trial hard-scenario **pilot**. The new 240-trial comparison is running and has no scored result yet. Human-labeled held-out correction accuracy remains unmeasured. These results do not establish physical robot reliability or a general improvement over baseline: baseline and validated memory both reached 80/80 goals in the frozen warehouse study.
 
 ## AMR components and their roles
 
@@ -94,6 +110,7 @@ The current evidence covers simulation, deterministic memory checks, a 320-trial
 | NavFn and Regulated Pure Pursuit | Global route planning and route following | Convert a goal and costmap into autonomous motion |
 | Collision monitor | Stop, slowdown, and footprint approach checks | Constrains autonomous commands using live lidar |
 | Command arbiter | Selects autonomy or explicit human override; stops on stale input | Owns the final velocity command and preserves intervention provenance |
+| Lidar operator console | Key-state WASD driving, forward scan view, radar inset, watchdog stop | Captures cleaner explicit corrections through the existing arbiter and recorder interface |
 | Intervention recorder and interpreter | Compare operator and autonomous intent and label episodes | Turn corrections into stored experience |
 | SQLite episode store and adviser | Retrieve and validate contextual memories | Decide whether previous experience remains applicable |
 | C++ memory costmap layer | Applies bounded, expiring costs around a remembered location | Lets accepted experience influence route selection |
@@ -122,7 +139,7 @@ flowchart TB
     Scan --> Monitor
     Monitor --> Auto[Autonomous velocity]
     Auto --> Arbiter[Command arbiter]
-    Human[Operator velocity and override flag] --> Arbiter
+    Human[Operator console or terminal velocity and override flag] --> Arbiter
     Arbiter --> Drive[Final cmd_vel and wheel motion]
     Drive --> World
     Human --> Record[Intervention recorder]
@@ -245,11 +262,13 @@ The [delivery video](docs/media/warehouse-delivery.mp4?raw=true), [planner compa
 | Frozen warehouse ablation | 319/320 goals; contact sensing active throughout; zero contacts | Outcomes across four configurations and four static scenarios |
 | Paired traffic matrix | 24/24 goals; zero contacts; minimum sampled center distance 0.813 m | Tested coordinated traffic outcomes across six profiles and two seeds |
 | Repeated-traffic coverage | 12/16 runs completed at least two full crossings | Four nominal runs completed only one before the goal; coverage remains explicitly incomplete |
-| Current automated suite | 78 tests passed at the traffic implementation milestone | Software regression evidence, separate from live trial results |
+| Operator-console smoke check | One synthetic key sequence produced a recorded episode; its navigation goal timed out | UI-to-recorder integration, not human interpretation accuracy or navigation success |
+| Hard-scenario pilot | 40/40 outcomes audited; three candidates retained and one dropped | Scenario selection only; **not** a scored estimate of memory benefit |
+| Current automated suite | 10 ROS packages build; 102 unit tests pass | Software regression evidence, separate from live trial results |
 
-The traffic matrix contains 12 baseline/validated-memory pairs. It is too small to estimate deployment reliability, and its success does not establish safe handling of uncooperative carts or people. Human-labeled intervention accuracy, real hardware integration, and broader sensing coverage remain future work. Configured docking parameters do not constitute a validated autonomous charging workflow.
+The traffic matrix contains 12 baseline/validated-memory pairs. It is too small to estimate deployment reliability, and its success does not establish safe handling of uncooperative carts or people. The hard-scenario pilot exposed shared failures in the narrow aisle; D did not solve them in the pilot. Its blockage candidate passed the gate on wall-clock duration, which is sensitive to simulator load. The scored comparison is still in progress. Human-labeled intervention accuracy, real hardware integration, and broader sensing coverage remain future work. Configured docking parameters do not constitute a validated autonomous charging workflow.
 
-For audit and reproduction, use the [warehouse outcomes](results/warehouse-step6/outcomes.csv), [warehouse audit](results/warehouse-step6/audit.json), [traffic protocol](results/traffic-study/protocol.json), [traffic report](results/traffic-study/report.json), and individual trial ledgers and traces under `results/traffic-study/attempts/`.
+For audit and reproduction, use the [warehouse outcomes](results/warehouse-step6/outcomes.csv), [warehouse audit](results/warehouse-step6/audit.json), [traffic protocol](results/traffic-study/protocol.json), [traffic report](results/traffic-study/report.json), [hard-scenario pilot CSV](results/hard-scenarios-pilot/pilot_outcomes.csv), and [pilot audit](results/hard-scenarios-pilot/audit.json). Individual traffic ledgers and traces are under `results/traffic-study/attempts/`. The hard-scenario scored report will be published only after its full trial audit reconciles.
 
 ```bash
 # Regenerate the published traffic report from its raw ledgers and traces.
@@ -286,13 +305,13 @@ source /opt/ros/jazzy/setup.bash
 
 rosdep update
 rosdep install --from-paths src --ignore-src --rosdistro jazzy --skip-keys ament_python -y
-colcon build --base-paths src --symlink-install --parallel-workers 2
+colcon build --symlink-install --parallel-workers 2
 source install/setup.bash
 
 python3 -m unittest discover -s tests -v
 ```
 
-A verified clean-checkout build finished **10 packages** and passed **75 tests**. The dependency command skips the `ament_python` build-type key, which rosdep could not resolve on the reference host. Run the following examples from the repository root with both setup files sourced.
+The current local build finishes **10 packages**, and the full suite passes **102 tests**. The dependency command skips the `ament_python` build-type key, which rosdep could not resolve on the reference host. Run the following examples from the repository root with both setup files sourced.
 
 ### Drive through a blocked aisle
 
@@ -333,10 +352,11 @@ The frozen two-seed traffic matrix reached **24 of 24 goals with zero recorded c
 
 ```bash
 python3 scripts/capture_operator.py results/local/operator-session-01 \
-  --environment warehouse --scenario temporary_blockage --seed 501
+  --environment warehouse --scenario temporary_blockage --seed 501 \
+  --ui lidar_fpv
 ```
 
-Choose a fresh session directory. Watch Gazebo and use the capture terminal for keyboard input. Press **W** to advance, **A/D** to turn, **Space** to stop, or **R** to release the override. Let Nav2 finish to save the goal outcome. The session includes a ROS bag, episode database, and trial ledger. The study workflow explains how to freeze separate development and held-out recordings, prepare a blind labeling template, and score the reviewed episodes. [Operator study workflow](plan.md#step-5-operator-study)
+Choose a fresh session directory. The default pygame console shows a forward lidar view, 360° radar inset, command HUD, and proximity warning without displaying memory advice. Hold **W/S** to drive forward/back, **A/D** to turn, **Shift** to boost, **Space** to stop, or **R** to release the override. Releasing a drive key stops that command; focus loss or a 300 ms gap in key events also stops motion. Use `--ui terminal` for the earlier terminal workflow. The session retains a ROS bag, episode database, trial ledger, and UI metadata. The executed scripted check produced one episode, but real human-labeled correction accuracy has not been measured. [Console guide](docs/OPERATOR_CONSOLE.md) · [Operator study plan](plan.md#step-5-operator-study)
 
 ## Warehouse study
 
@@ -354,6 +374,29 @@ Four configurations ran across a familiar clear route, a temporary blockage, a c
 
 Baseline and validated memory both reached every goal in this study. The two-corridor test above isolates the route change caused by validated advice. Accuracy on human-labeled, held-out warehouse corrections remains unmeasured. [Per-trial outcomes](results/warehouse-step6/outcomes.csv) · [Final audit](results/warehouse-step6/audit.json) · [Experiment protocol](experiments/protocols/mnemos_ablation.yaml) · [Reproduction workflow](plan.md#steps-6-and-7)
 
+## Hard-scenario study: pilot complete, scored run active
+
+The first warehouse ablation could not detect a goal-success gain between A and D because each reached 80/80 goals. Step 9 adds deterministic freight placements, body-clearance and near-miss measurements, replan counts, recovery triggers, and contact observability. Its revised pilot used five paired seeds (`9011–9015`) for A and D across four candidate scenarios. All **40/40** pilot outcomes reconcile to the trial ledger. The earlier pilot design (`9001–9005`) was stopped after 15 runs shared a near-start deadlock; those incomplete runs are not used for scoring.
+
+| Candidate | Pilot A goals | Pilot D goals | Gate decision |
+| --- | ---: | ---: | --- |
+| Recurring hazard aisle | 5/5 | 5/5 | Dropped: no qualifying baseline deficit |
+| Cost-path blockage | 5/5 | 5/5 | Kept: D was faster on 3/5 pairs by a median 5.83 s of **wall time** |
+| Preferred longer corridor | 1/5 | 2/5 | Kept: four baseline failures |
+| Narrow aisle | 0/5 | 0/5 | Kept: five baseline failures, with the same failures in D |
+
+The pilot is a **selection exercise, not evidence of a scored memory benefit**. The blockage duration difference may reflect simulator load; path lengths were similar. The narrow-aisle scene may produce a null result because both arms failed every pilot seed. The corridor preference is expressed indirectly by an `avoid` episode; direct `prefer` advice does not lower Nav2 cost in the current layer. [Pilot notes and limitations](docs/PILOT_NOTES.md) · [Per-trial pilot CSV](results/hard-scenarios-pilot/pilot_outcomes.csv) · [Pilot audit](results/hard-scenarios-pilot/audit.json)
+
+The [Step 9 protocol](experiments/protocols/mnemos_hard_scenarios.yaml) was committed and tagged as [`step9-protocol-frozen`](https://github.com/ashmitsingh7/MNEMOS/tree/step9-protocol-frozen) **before** scored seeds `2001–2020` were used. It predeclares one primary metric per kept scenario: wall-clock duration for blockage and goal success for the other two. The planned analysis uses paired Wilcoxon signed-rank tests, bootstrap 95% confidence intervals, and effect sizes. A–D form a **240-trial** matrix. That matrix is running; no scored outcome or significance claim is available yet. Its report, per-trial records, paired-difference plot, and reconciled audit will be published under `results/hard-scenarios/` when complete.
+
+## Remaining research work
+
+1. Finish and audit the frozen Step 9 scored matrix, publish every outcome, and report a benefit, null result, or failure exactly as observed.
+2. Add the Step 10 operator-session, blind-labeling, split, and interpretation-scoring tools. Real operator sessions and held-out human accuracy are still outstanding.
+3. Run Step 11 validation perturbations for localization drift, stale map sessions, lidar dropout, shifted obstacles, and expiry; measure false accepts and false rejects.
+4. Complete Step 12 generalization with a second map session and memory recorded in that session. The AWS warehouse demo is an environment integration check, not this study.
+5. Package Step 13 CI, a technical report, verified citations, release notes, and a versioned release. [Detailed acceptance criteria](plan.md#steps-8-13)
+
 ## Repository guide
 
 | Start here | Contents |
@@ -363,8 +406,9 @@ Baseline and validated memory both reached every goal in this study. The two-cor
 | [Intervention](src/mnemos_intervention), [memory](src/mnemos_memory), and [reasoning](src/mnemos_reasoning) | Episode capture, SQLite storage, retrieval, validation, and advice |
 | [Costmap layer](src/mnemos_costmap) | C++ Nav2 plugin that applies validated spatial preferences |
 | [Evaluation](src/mnemos_evaluation), [experiments](experiments), and [scripts](scripts) | Trial ledger, fixtures, randomized study runner, and evidence checks |
+| [Operator console](docs/OPERATOR_CONSOLE.md) and [hard-scenario pilot](docs/PILOT_NOTES.md) | Current capture workflow, pilot decisions, frozen Step 9 inputs, and limitations |
 | [Completion plan](plan.md) and [milestone record](MILESTONE_SUMMARY.md) | Acceptance criteria, executed runs, and remaining evidence |
 
 ## Contributing and citation
 
-See the [contribution guide](CONTRIBUTING.md) for development instructions. To cite an experiment, credit **MNEMOS Contributors** and include the repository URL and the revision you ran. The audited warehouse study used [revision 7450120](https://github.com/ashmitsingh7/MNEMOS/tree/7450120187b1441aa4caf7c30b76605644addeb3). The project is distributed under the [Apache License 2.0](LICENSE).
+See the [contribution guide](CONTRIBUTING.md) for development instructions. Credit **Ashmit Singh** when citing MNEMOS and include the repository URL, protocol, and revision used. The audited warehouse study used [revision 7450120](https://github.com/ashmitsingh7/MNEMOS/tree/7450120187b1441aa4caf7c30b76605644addeb3); the hard-scenario protocol was frozen at [revision 2f63455](https://github.com/ashmitsingh7/MNEMOS/tree/2f63455). A formal citation file and technical report are planned for Step 13. The project is distributed under the [Apache License 2.0](LICENSE).

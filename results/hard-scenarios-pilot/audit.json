@@ -1,0 +1,7 @@
+{
+  "kind": "unscored_pilot_audit",
+  "planned": 40,
+  "ledger_rows": 40,
+  "reconciled": 40,
+  "complete": true
+}

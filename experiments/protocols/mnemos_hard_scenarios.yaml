@@ -1,22 +1,26 @@
 name: MNEMOS hard warehouse scenarios
-status: pilot_design_unfrozen
+status: frozen
 platform: simulated differential-drive warehouse AMR
 map_session: warehouse-v1
 map: src/mnemos_simulation/maps/warehouse.yaml
 nav2_params: experiments/fixtures/hard_scenarios/nav2_hard_pilot.yaml
+kept_scenarios: [cost_path_blockage, preferred_longer_corridor, narrow_aisle]
 candidate_scenarios:
   recurring_hazard_aisle:
     fixture: experiments/fixtures/hard_scenarios/recurring_hazard_aisle
-    primary_metric_after_pilot: null
+    pilot_decision: drop
   cost_path_blockage:
     fixture: experiments/fixtures/hard_scenarios/cost_path_blockage
-    primary_metric_after_pilot: null
+    pilot_decision: keep
+    primary_metric_after_pilot: duration_seconds
   preferred_longer_corridor:
     fixture: experiments/fixtures/hard_scenarios/preferred_longer_corridor
-    primary_metric_after_pilot: null
+    pilot_decision: keep
+    primary_metric_after_pilot: success
   narrow_aisle:
     fixture: experiments/fixtures/hard_scenarios/narrow_aisle
-    primary_metric_after_pilot: null
+    pilot_decision: keep
+    primary_metric_after_pilot: success
 pilot:
   configurations: [A_baseline, D_validated_memory]
   abandoned_design_seeds: [9001, 9002, 9003, 9004, 9005]
@@ -29,6 +33,7 @@ pilot:
     the median paired margin is at least 0.05 m clearance, 0.20 m path length,
     or 2.0 seconds duration. Record every keep/drop decision.
   results_are_not_scored: true
+  audited_results: results/hard-scenarios-pilot/pilot_summary.json
 scored:
   configurations: [A_baseline, B_interpretation, C_episodic_memory, D_validated_memory]
   seeds: [2001, 2020] # inclusive; reserved until protocol commit/tag
@@ -36,7 +41,10 @@ scored:
   paired_test: Wilcoxon signed-rank
   interval: paired bootstrap 95 percent confidence interval
   effect_size: paired median difference and rank-biserial correlation
-  primary_metrics: {} # exactly one per kept scenario before freeze
+  primary_metrics:
+    cost_path_blockage: duration_seconds
+    preferred_longer_corridor: success
+    narrow_aisle: success
   goal_timeout_seconds: 60
 metrics:
   near_miss_threshold_meters: 0.30
@@ -51,5 +59,5 @@ metrics:
 memory:
   source: scripted commissioning episode from the original warehouse session
   human_sourced: false
-  prior_path: results/local/warehouse-step6/inputs/prior.sqlite3
+  prior_path: experiments/fixtures/hard_scenarios/scripted_prior.sqlite3
 scope: simulation only, one warehouse map

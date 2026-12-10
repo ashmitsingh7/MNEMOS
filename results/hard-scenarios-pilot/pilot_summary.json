@@ -1,0 +1,101 @@
+{
+  "kind": "unscored_pilot_only",
+  "scope": "simulation, one warehouse map",
+  "gate": {
+    "recurring_hazard_aisle": {
+      "keep": false,
+      "baseline_failures": 0,
+      "baseline_near_miss_seeds": 0,
+      "paired_D_advantages": {
+        "minimum_clearance_meters": {
+          "median_D_advantage": -0.003715197754946109,
+          "improved_pairs": 1,
+          "gate_pass": false
+        },
+        "path_length_meters": {
+          "median_D_advantage": -0.03585220735108452,
+          "improved_pairs": 1,
+          "gate_pass": false
+        },
+        "duration_seconds": {
+          "median_D_advantage": -2.7957918099997414,
+          "improved_pairs": 2,
+          "gate_pass": false
+        }
+      }
+    },
+    "cost_path_blockage": {
+      "keep": true,
+      "baseline_failures": 0,
+      "baseline_near_miss_seeds": 0,
+      "paired_D_advantages": {
+        "minimum_clearance_meters": {
+          "median_D_advantage": 0.0023087609444950585,
+          "improved_pairs": 3,
+          "gate_pass": false
+        },
+        "path_length_meters": {
+          "median_D_advantage": -0.03571883190636882,
+          "improved_pairs": 1,
+          "gate_pass": false
+        },
+        "duration_seconds": {
+          "median_D_advantage": 5.8253700539999045,
+          "improved_pairs": 3,
+          "gate_pass": true
+        }
+      }
+    },
+    "preferred_longer_corridor": {
+      "keep": true,
+      "baseline_failures": 4,
+      "baseline_near_miss_seeds": 0,
+      "paired_D_advantages": {
+        "minimum_clearance_meters": {
+          "median_D_advantage": -0.004243254661560059,
+          "improved_pairs": 2,
+          "gate_pass": false
+        },
+        "path_length_meters": {
+          "median_D_advantage": -0.010773010866805599,
+          "improved_pairs": 2,
+          "gate_pass": false
+        },
+        "duration_seconds": {
+          "median_D_advantage": -0.001737508999781312,
+          "improved_pairs": 2,
+          "gate_pass": false
+        }
+      }
+    },
+    "narrow_aisle": {
+      "keep": true,
+      "baseline_failures": 5,
+      "baseline_near_miss_seeds": 0,
+      "paired_D_advantages": {
+        "minimum_clearance_meters": {
+          "median_D_advantage": 0.0005762255303894404,
+          "improved_pairs": 3,
+          "gate_pass": false
+        },
+        "path_length_meters": {
+          "median_D_advantage": -0.005750038112925848,
+          "improved_pairs": 2,
+          "gate_pass": false
+        },
+        "duration_seconds": {
+          "median_D_advantage": -0.00028405900002326234,
+          "improved_pairs": 2,
+          "gate_pass": false
+        }
+      }
+    }
+  },
+  "audit": {
+    "kind": "unscored_pilot_audit",
+    "planned": 40,
+    "ledger_rows": 40,
+    "reconciled": 40,
+    "complete": true
+  }
+}

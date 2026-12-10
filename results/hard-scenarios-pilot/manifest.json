@@ -1,0 +1,202 @@
+[
+  {
+    "configuration": "D_validated_memory",
+    "scenario": "recurring_hazard_aisle",
+    "seed": 9015
+  },
+  {
+    "configuration": "D_validated_memory",
+    "scenario": "recurring_hazard_aisle",
+    "seed": 9014
+  },
+  {
+    "configuration": "A_baseline",
+    "scenario": "preferred_longer_corridor",
+    "seed": 9012
+  },
+  {
+    "configuration": "D_validated_memory",
+    "scenario": "recurring_hazard_aisle",
+    "seed": 9013
+  },
+  {
+    "configuration": "D_validated_memory",
+    "scenario": "preferred_longer_corridor",
+    "seed": 9012
+  },
+  {
+    "configuration": "D_validated_memory",
+    "scenario": "cost_path_blockage",
+    "seed": 9011
+  },
+  {
+    "configuration": "A_baseline",
+    "scenario": "recurring_hazard_aisle",
+    "seed": 9012
+  },
+  {
+    "configuration": "D_validated_memory",
+    "scenario": "cost_path_blockage",
+    "seed": 9013
+  },
+  {
+    "configuration": "D_validated_memory",
+    "scenario": "recurring_hazard_aisle",
+    "seed": 9011
+  },
+  {
+    "configuration": "D_validated_memory",
+    "scenario": "preferred_longer_corridor",
+    "seed": 9014
+  },
+  {
+    "configuration": "D_validated_memory",
+    "scenario": "narrow_aisle",
+    "seed": 9015
+  },
+  {
+    "configuration": "A_baseline",
+    "scenario": "narrow_aisle",
+    "seed": 9011
+  },
+  {
+    "configuration": "D_validated_memory",
+    "scenario": "preferred_longer_corridor",
+    "seed": 9011
+  },
+  {
+    "configuration": "A_baseline",
+    "scenario": "narrow_aisle",
+    "seed": 9015
+  },
+  {
+    "configuration": "D_validated_memory",
+    "scenario": "cost_path_blockage",
+    "seed": 9012
+  },
+  {
+    "configuration": "D_validated_memory",
+    "scenario": "cost_path_blockage",
+    "seed": 9015
+  },
+  {
+    "configuration": "A_baseline",
+    "scenario": "cost_path_blockage",
+    "seed": 9011
+  },
+  {
+    "configuration": "D_validated_memory",
+    "scenario": "preferred_longer_corridor",
+    "seed": 9013
+  },
+  {
+    "configuration": "D_validated_memory",
+    "scenario": "narrow_aisle",
+    "seed": 9012
+  },
+  {
+    "configuration": "A_baseline",
+    "scenario": "cost_path_blockage",
+    "seed": 9013
+  },
+  {
+    "configuration": "A_baseline",
+    "scenario": "narrow_aisle",
+    "seed": 9014
+  },
+  {
+    "configuration": "A_baseline",
+    "scenario": "cost_path_blockage",
+    "seed": 9012
+  },
+  {
+    "configuration": "A_baseline",
+    "scenario": "preferred_longer_corridor",
+    "seed": 9011
+  },
+  {
+    "configuration": "D_validated_memory",
+    "scenario": "recurring_hazard_aisle",
+    "seed": 9012
+  },
+  {
+    "configuration": "D_validated_memory",
+    "scenario": "narrow_aisle",
+    "seed": 9011
+  },
+  {
+    "configuration": "A_baseline",
+    "scenario": "preferred_longer_corridor",
+    "seed": 9014
+  },
+  {
+    "configuration": "D_validated_memory",
+    "scenario": "preferred_longer_corridor",
+    "seed": 9015
+  },
+  {
+    "configuration": "D_validated_memory",
+    "scenario": "cost_path_blockage",
+    "seed": 9014
+  },
+  {
+    "configuration": "A_baseline",
+    "scenario": "cost_path_blockage",
+    "seed": 9014
+  },
+  {
+    "configuration": "A_baseline",
+    "scenario": "recurring_hazard_aisle",
+    "seed": 9015
+  },
+  {
+    "configuration": "A_baseline",
+    "scenario": "cost_path_blockage",
+    "seed": 9015
+  },
+  {
+    "configuration": "D_validated_memory",
+    "scenario": "narrow_aisle",
+    "seed": 9013
+  },
+  {
+    "configuration": "A_baseline",
+    "scenario": "narrow_aisle",
+    "seed": 9012
+  },
+  {
+    "configuration": "D_validated_memory",
+    "scenario": "narrow_aisle",
+    "seed": 9014
+  },
+  {
+    "configuration": "A_baseline",
+    "scenario": "preferred_longer_corridor",
+    "seed": 9015
+  },
+  {
+    "configuration": "A_baseline",
+    "scenario": "preferred_longer_corridor",
+    "seed": 9013
+  },
+  {
+    "configuration": "A_baseline",
+    "scenario": "recurring_hazard_aisle",
+    "seed": 9011
+  },
+  {
+    "configuration": "A_baseline",
+    "scenario": "recurring_hazard_aisle",
+    "seed": 9014
+  },
+  {
+    "configuration": "A_baseline",
+    "scenario": "narrow_aisle",
+    "seed": 9013
+  },
+  {
+    "configuration": "A_baseline",
+    "scenario": "recurring_hazard_aisle",
+    "seed": 9013
+  }
+]

@@ -1,0 +1,24 @@
+{
+  "kind": "unscored_step9_pilot",
+  "order_seed": 731,
+  "seed_start": 9011,
+  "git_revision": "4eeacfeec3caa785b19ba7419d237badc4adfc71",
+  "input_hashes": {
+    "experiments/protocols/mnemos_hard_scenarios.yaml": "55c7dd95b8d05c5f0c957e90fddc9b5395465fba058e7261e4d15a343b6ba997",
+    "scripts/prepare_scenario_world.py": "43804939433567444f566639748b9a00a37fb0629e0b11688534583f45a6c507",
+    "scripts/run_seeded_trial.py": "19ca4baabe6cb765177bff53b2f1ce54875d9b4aa54aac44a0b1c7136c837cbf",
+    "scripts/run_nav2_goals.py": "43401f05de2763e1fe91f81e0d4ad864fe5844ef1972899fbd41d9dbb478d835",
+    "src/mnemos_bringup/launch/full_system.launch.py": "82cb52f0a3dbb2e708662c8853800181d134fd2ac0d10363cadc3a0e0d734722",
+    "src/mnemos_bringup/launch/navigation.launch.py": "a41cebf00148b7776db05c6e2d2f090e8ac26ae803b8eb718dd11931eb7b3e0a",
+    "src/mnemos_evaluation/mnemos_evaluation/navigation_metrics.py": "f360cefbdef6eb4afe9a31490ffaebeb60d1be711664f5419b757291ab403b21",
+    "src/mnemos_evaluation/mnemos_evaluation/ledger.py": "c0ed8ae36bd1711efde4601d99f53bcc5a1b48dda5d31f02ebdf67ae20311219",
+    "experiments/fixtures/hard_scenarios/nav2_hard_pilot.yaml": "77a39eacdb0f6be0781ee11c30a8276f2a6978f35fb5d9a3a6508f6617927419"
+  },
+  "prior_path": "/home/singh/mnemos-robotics/experiments/fixtures/hard_scenarios/scripted_prior.sqlite3",
+  "prior_sha256": "cb643d740dfb77f8c8801b081466b023c6146ba31726e3484a19cb370c0847cc",
+  "nav2_params_path": "/home/singh/mnemos-robotics/experiments/fixtures/hard_scenarios/nav2_hard_pilot.yaml",
+  "goal_timeout_seconds": 60.0,
+  "memory_source": "scripted commissioning episode; not human sourced",
+  "map_session_id": "warehouse-v1",
+  "simulations_only": true
+}
